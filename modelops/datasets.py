@@ -4,6 +4,7 @@ The immutable artifact is the exact uploaded bytes. Re-parsing performs the same
 normalization as ingestion and verifies the byte hash before a training worker
 ever sees data. No dataset paths or URLs come from an HTTP caller.
 """
+
 from __future__ import annotations
 
 import csv
@@ -121,9 +122,12 @@ def _from_parquet(content: bytes) -> pd.DataFrame:
         if sum(meta.row_group(i).total_byte_size for i in range(meta.num_row_groups)) > MAX_UNCOMPRESSED_BYTES:
             raise ValueError("Parquet uncompressed byte limit exceeded")
         allowed = lambda typ: (
-            pa.types.is_integer(typ) or pa.types.is_floating(typ) or
-            pa.types.is_string(typ) or pa.types.is_large_string(typ) or
-            pa.types.is_boolean(typ) or pa.types.is_null(typ)
+            pa.types.is_integer(typ)
+            or pa.types.is_floating(typ)
+            or pa.types.is_string(typ)
+            or pa.types.is_large_string(typ)
+            or pa.types.is_boolean(typ)
+            or pa.types.is_null(typ)
         )
         if any(not allowed(field.type) for field in pfile.schema_arrow):
             raise ValueError("Parquet columns must use scalar numeric, string or boolean types")
@@ -215,15 +219,18 @@ def _numeric_distribution(series: pd.Series) -> dict[str, Any]:
     x = series.dropna().astype(float).to_numpy()
     if not len(x):
         return {"min": None, "max": None, "mean": None, "std": None, "quantiles": {}, "histogram": []}
-    quantiles = np.quantile(x, [0, .25, .5, .75, 1])
+    quantiles = np.quantile(x, [0, 0.25, 0.5, 0.75, 1])
     if float(x.min()) == float(x.max()):
         histogram = [{"lower": float(x.min()), "upper": float(x.max()), "count": int(len(x))}]
     else:
         counts, edges = np.histogram(x, bins=10)
-        histogram = [{"lower": float(edges[i]), "upper": float(edges[i + 1]), "count": int(n)}
-                     for i, n in enumerate(counts)]
+        histogram = [
+            {"lower": float(edges[i]), "upper": float(edges[i + 1]), "count": int(n)} for i, n in enumerate(counts)
+        ]
     return {
-        "min": float(x.min()), "max": float(x.max()), "mean": float(x.mean()),
+        "min": float(x.min()),
+        "max": float(x.max()),
+        "mean": float(x.mean()),
         "std": float(x.std(ddof=0)),
         "quantiles": {key: float(value) for key, value in zip(("p0", "p25", "p50", "p75", "p100"), quantiles)},
         "histogram": histogram,
@@ -241,13 +248,23 @@ def _leakage_checks(frame: pd.DataFrame, schema: dict[str, str], target: str) ->
         if int(paired.sum()) < 5 or feature.nunique() < 2:
             continue
         if feature[paired].astype(str).equals(y[paired].astype(str)):
-            findings.append({"column": col, "reason": "Feature exactly matches target on observed rows; possible leakage"})
+            findings.append(
+                {"column": col, "reason": "Feature exactly matches target on observed rows; possible leakage"}
+            )
         elif schema[col] == schema[target] == "numeric":
             corr = feature[paired].corr(y[paired])
-            if math.isfinite(corr) and abs(corr) >= .995:
-                findings.append({"column": col, "reason": "Near-perfect target correlation; review possible leakage", "correlation": float(corr)})
+            if math.isfinite(corr) and abs(corr) >= 0.995:
+                findings.append(
+                    {
+                        "column": col,
+                        "reason": "Near-perfect target correlation; review possible leakage",
+                        "correlation": float(corr),
+                    }
+                )
         if col.casefold() in {"target", "label", "outcome", "result", "actual_outcome"}:
-            findings.append({"column": col, "reason": "Feature name suggests possible outcome leakage; review provenance"})
+            findings.append(
+                {"column": col, "reason": "Feature name suggests possible outcome leakage; review provenance"}
+            )
     return findings
 
 
@@ -257,54 +274,104 @@ def _statistics(frame: pd.DataFrame, schema: dict[str, str], target: str, proble
     missing_total = int(frame.isna().sum().sum())
     duplicates = int(frame.duplicated().sum())
     if missing_total:
-        warnings.append({"code": "MISSING_VALUES", "message": f"{missing_total} missing feature cells; fit imputers on training data only"})
+        warnings.append(
+            {
+                "code": "MISSING_VALUES",
+                "message": f"{missing_total} missing feature cells; fit imputers on training data only",
+            }
+        )
     if duplicates:
-        warnings.append({"code": "DUPLICATE_ROWS", "message": f"{duplicates} duplicate rows; consider group-aware splitting to prevent leakage"})
+        warnings.append(
+            {
+                "code": "DUPLICATE_ROWS",
+                "message": f"{duplicates} duplicate rows; consider group-aware splitting to prevent leakage",
+            }
+        )
     for col in frame.columns:
         s = frame[col]
         stats = {
-            "type": schema[col], "missing": int(s.isna().sum()),
+            "type": schema[col],
+            "missing": int(s.isna().sum()),
             "missing_pct": round(float(s.isna().mean() * 100), 6),
-            "distinct": int(s.nunique())
+            "distinct": int(s.nunique()),
         }
         stats.update(_numeric_distribution(s) if schema[col] == "numeric" else _category_distribution(s))
         cols[col] = stats
         if col != target and s.nunique() <= 1:
-            warnings.append({"code": "LOW_VARIANCE", "column": col, "message": f"{col} has at most one distinct observed value"})
+            warnings.append(
+                {"code": "LOW_VARIANCE", "column": col, "message": f"{col} has at most one distinct observed value"}
+            )
         if col != target and schema[col] == "categorical":
             if s.nunique() > 100:
-                warnings.append({"code": "HIGH_CARDINALITY", "column": col, "message": f"{col} has many categories; consider cardinality-aware preprocessing"})
+                warnings.append(
+                    {
+                        "code": "HIGH_CARDINALITY",
+                        "column": col,
+                        "message": f"{col} has many categories; consider cardinality-aware preprocessing",
+                    }
+                )
             observed = s.dropna()
             numeric_fraction = pd.to_numeric(observed, errors="coerce").notna().mean() if len(observed) else 0.0
-            if .5 <= numeric_fraction < 1:
-                warnings.append({"code": "MIXED_VALUE_TYPES", "column": col, "message": f"{col} mixes numeric-like and text values; inspect data types"})
-    target_dist = _category_distribution(frame[target], MAX_TARGET_CLASSES) if problem == "classification" else _numeric_distribution(frame[target])
+            if 0.5 <= numeric_fraction < 1:
+                warnings.append(
+                    {
+                        "code": "MIXED_VALUE_TYPES",
+                        "column": col,
+                        "message": f"{col} mixes numeric-like and text values; inspect data types",
+                    }
+                )
+    target_dist = (
+        _category_distribution(frame[target], MAX_TARGET_CLASSES)
+        if problem == "classification"
+        else _numeric_distribution(frame[target])
+    )
     if problem == "classification":
         counts = frame[target].value_counts()
         if int(counts.min()) < 10:
-            warnings.append({"code": "RARE_CLASS", "message": "Some classes have fewer than ten observations; held-out evaluation may be unreliable"})
-        if counts.min() / counts.max() < .25:
-            warnings.append({"code": "CLASS_IMBALANCE", "message": "Target classes are imbalanced; use per-class metrics and appropriate stratification"})
+            warnings.append(
+                {
+                    "code": "RARE_CLASS",
+                    "message": "Some classes have fewer than ten observations; held-out evaluation may be unreliable",
+                }
+            )
+        if counts.min() / counts.max() < 0.25:
+            warnings.append(
+                {
+                    "code": "CLASS_IMBALANCE",
+                    "message": "Target classes are imbalanced; use per-class metrics and appropriate stratification",
+                }
+            )
     leakage = _leakage_checks(frame, schema, target)
     if leakage:
-        warnings.append({"code": "LEAKAGE_REVIEW", "message": "Potential target leakage requires manual review; correlation is evidence, not proof"})
+        warnings.append(
+            {
+                "code": "LEAKAGE_REVIEW",
+                "message": "Potential target leakage requires manual review; correlation is evidence, not proof",
+            }
+        )
     numeric = [col for col in frame.columns if schema[col] == "numeric"][:12]
     corr = frame[numeric].corr() if numeric else pd.DataFrame()
     correlations = {a: {b: _number(corr.loc[a, b]) for b in numeric} for a in numeric}
     return {
-        "status": "warning" if warnings else "valid", "valid": True,
-        "rows": len(frame), "column_count": len(frame.columns),
-        "missing_values": missing_total, "missing_cells": missing_total,
-        "duplicate_rows": duplicates, "non_finite_values": 0,
-        "columns": cols, "column_statistics": cols,
-        "target_distribution": target_dist, "correlations": correlations,
+        "status": "warning" if warnings else "valid",
+        "valid": True,
+        "rows": len(frame),
+        "column_count": len(frame.columns),
+        "missing_values": missing_total,
+        "missing_cells": missing_total,
+        "duplicate_rows": duplicates,
+        "non_finite_values": 0,
+        "columns": cols,
+        "column_statistics": cols,
+        "target_distribution": target_dist,
+        "correlations": correlations,
         "correlations_truncated": sum(v == "numeric" for v in schema.values()) > len(numeric),
-        "leakage_warnings": leakage, "warnings": warnings,
+        "leakage_warnings": leakage,
+        "warnings": warnings,
     }
 
 
-def _version_comparison(prior: dict[str, Any], schema: dict[str, str],
-                        stats: dict[str, Any]) -> dict[str, Any]:
+def _version_comparison(prior: dict[str, Any], schema: dict[str, str], stats: dict[str, Any]) -> dict[str, Any]:
     """Compare observed schema/ranges/categories against the immediate parent.
 
     Changes produce review warnings rather than silently modifying or rejecting
@@ -324,8 +391,13 @@ def _version_comparison(prior: dict[str, Any], schema: dict[str, str],
             before, after = old_cols[col], new_cols[col]
             if None not in (before["min"], before["max"], after["min"], after["max"]):
                 if after["min"] < before["min"] or after["max"] > before["max"]:
-                    ranges.append({"column": col, "previous": [before["min"], before["max"]],
-                                   "current": [after["min"], after["max"]]})
+                    ranges.append(
+                        {
+                            "column": col,
+                            "previous": [before["min"], before["max"]],
+                            "current": [after["min"], after["max"]],
+                        }
+                    )
         elif schema[col] == old_schema[col] == "categorical":
             before, after = old_cols[col], new_cols[col]
             # A comparison is exact only if all old categories were retained in
@@ -334,17 +406,33 @@ def _version_comparison(prior: dict[str, Any], schema: dict[str, str],
             if before["other_count"] == 0:
                 unseen = sorted({v["value"] for v in after["categories"]} - {v["value"] for v in before["categories"]})
                 if unseen:
-                    categories.append({"column": col, "new_categories": unseen,
-                                       "current_report_truncated": after["other_count"] > 0})
+                    categories.append(
+                        {"column": col, "new_categories": unseen, "current_report_truncated": after["other_count"] > 0}
+                    )
     if added or removed or changed:
-        stats["warnings"].append({"code": "SCHEMA_CHANGED", "message": "Schema differs from the parent version; review compatibility"})
+        stats["warnings"].append(
+            {"code": "SCHEMA_CHANGED", "message": "Schema differs from the parent version; review compatibility"}
+        )
     if ranges:
-        stats["warnings"].append({"code": "NUMERICAL_RANGE_CHANGED", "message": "Some feature ranges extend past the parent version's observed limits"})
+        stats["warnings"].append(
+            {
+                "code": "NUMERICAL_RANGE_CHANGED",
+                "message": "Some feature ranges extend past the parent version's observed limits",
+            }
+        )
     if categories:
-        stats["warnings"].append({"code": "NEW_CATEGORIES", "message": "New categories observed compared with the parent version"})
+        stats["warnings"].append(
+            {"code": "NEW_CATEGORIES", "message": "New categories observed compared with the parent version"}
+        )
     stats["status"] = "warning" if stats["warnings"] else "valid"
-    return {"parent_version": prior["id"], "columns_added": added, "columns_removed": removed,
-            "type_changes": changed, "range_changes": ranges, "new_categories": categories}
+    return {
+        "parent_version": prior["id"],
+        "columns_added": added,
+        "columns_removed": removed,
+        "type_changes": changed,
+        "range_changes": ranges,
+        "new_categories": categories,
+    }
 
 
 def _safe_artifact(store: Any, checksum: str, format: str) -> tuple[Path, str]:
@@ -393,9 +481,18 @@ def _publish_artifact(artifact: Path, content: bytes, checksum: str) -> None:
             Path(temp_path).unlink(missing_ok=True)
 
 
-def ingest(store: Any, content: bytes, name: str, target: str, problem: str, actor: str,
-           dataset_id: str | None = None, source: str = "upload", license: str = "user provided",
-           format: str = "csv") -> dict[str, Any]:
+def ingest(
+    store: Any,
+    content: bytes,
+    name: str,
+    target: str,
+    problem: str,
+    actor: str,
+    dataset_id: str | None = None,
+    source: str = "upload",
+    license: str = "user provided",
+    format: str = "csv",
+) -> dict[str, Any]:
     name = _label(name, "dataset name")
     target = _label(target, "target column")
     source = _label(source, "source", 512)
@@ -414,8 +511,11 @@ def ingest(store: Any, content: bytes, name: str, target: str, problem: str, act
     with store.transaction() as tx:
         all_versions = tx.list("datasets")
         if dataset_id is None:
-            matching = [record for record in all_versions if
-                        record["name"] == name and record["problem"] == problem and record["target"] == target]
+            matching = [
+                record
+                for record in all_versions
+                if record["name"] == name and record["problem"] == problem and record["target"] == target
+            ]
             if matching:
                 dataset_id = matching[0]["dataset_id"]
         else:
@@ -441,22 +541,40 @@ def ingest(store: Any, content: bytes, name: str, target: str, problem: str, act
             _publish_artifact(artifact, content, checksum)
             version_id = str(uuid.uuid4())
             result = {
-                "id": version_id, "dataset_id": dataset_id, "name": name,
+                "id": version_id,
+                "dataset_id": dataset_id,
+                "name": name,
                 "version": (prior["version"] + 1) if prior else 1,
                 "parent_version": prior["id"] if prior else None,
-                "checksum": checksum, "sha256": checksum, "path": rel,
-                "format": format, "size_bytes": len(content),
-                "rows": int(len(frame)), "columns": list(frame.columns),
-                "column_count": len(frame.columns), "target": target,
-                "schema": schema, "problem": problem,
-                "provenance": source, "source": source, "license": license,
-                "created_at": _timestamp(), "created_by": actor, "validation": stats,
-                "preparation": {"normalization": "UTF-8 scalar numeric/string, trimmed categories, canonical missing values"},
+                "checksum": checksum,
+                "sha256": checksum,
+                "path": rel,
+                "format": format,
+                "size_bytes": len(content),
+                "rows": int(len(frame)),
+                "columns": list(frame.columns),
+                "column_count": len(frame.columns),
+                "target": target,
+                "schema": schema,
+                "problem": problem,
+                "provenance": source,
+                "source": source,
+                "license": license,
+                "created_at": _timestamp(),
+                "created_by": actor,
+                "validation": stats,
+                "preparation": {
+                    "normalization": "UTF-8 scalar numeric/string, trimmed categories, canonical missing values"
+                },
             }
             tx.put("datasets", version_id, result)
         assert result is not None
-        tx.audit(actor, "dataset.deduplicated" if deduped else "dataset.version_created",
-                 result["id"], {"dataset_id": dataset_id, "version": result["version"], "checksum": checksum})
+        tx.audit(
+            actor,
+            "dataset.deduplicated" if deduped else "dataset.version_created",
+            result["id"],
+            {"dataset_id": dataset_id, "version": result["version"], "checksum": checksum},
+        )
     return result
 
 
@@ -473,8 +591,7 @@ def read_frame(store: Any, version_id: str) -> pd.DataFrame:
         raise ValueError("dataset artifact metadata size mismatch")
     frame, schema = _decode(content, format)
     _validate_target(frame, schema, record["target"], record["problem"])
-    if (list(frame.columns) != record["columns"] or len(frame) != record["rows"]
-            or schema != record["schema"]):
+    if list(frame.columns) != record["columns"] or len(frame) != record["rows"] or schema != record["schema"]:
         raise ValueError("dataset artifact metadata schema mismatch")
     return frame
 
@@ -494,10 +611,17 @@ def inspect(store: Any, version_id: str) -> dict[str, Any]:
     if record is None:
         raise KeyError("dataset version not found")
     frame = read_frame(store, version_id)
-    preview = [{str(col): _preview_value(value) for col, value in zip(frame.columns, row)}
-               for row in frame.head(PREVIEW_ROWS).itertuples(index=False, name=None)]
-    return {**record, "preview": preview, "preview_limit": PREVIEW_ROWS,
-            "statistics": record["validation"], "integrity_verified": True}
+    preview = [
+        {str(col): _preview_value(value) for col, value in zip(frame.columns, row)}
+        for row in frame.head(PREVIEW_ROWS).itertuples(index=False, name=None)
+    ]
+    return {
+        **record,
+        "preview": preview,
+        "preview_limit": PREVIEW_ROWS,
+        "statistics": record["validation"],
+        "integrity_verified": True,
+    }
 
 
 def synthetic(store: Any, problem: str, actor: str, seed: int = 42, rows: int = 1500) -> dict[str, Any]:
@@ -509,32 +633,65 @@ def synthetic(store: Any, problem: str, actor: str, seed: int = 42, rows: int = 
         raise ValueError("seed must be an integer in 0–4294967295")
     rng = np.random.default_rng(seed)
     if problem == "classification":
-        amount = np.round(rng.lognormal(mean=4.7, sigma=.8, size=rows), 2)
+        amount = np.round(rng.lognormal(mean=4.7, sigma=0.8, size=rows), 2)
         frequency = rng.poisson(3, rows)
         region = rng.choice(["north", "south", "east", "west"], rows)
         merchant_risk = np.round(rng.beta(2, 5, rows), 4)
         device_age = rng.integers(1, 730, rows)
-        score = 2.5 * (-2.6 + .009 * amount + .38 * frequency + 2.7 * merchant_risk
-                       - .006 * device_age + .4 * (region == "east"))
+        score = 2.5 * (
+            -2.6
+            + 0.009 * amount
+            + 0.38 * frequency
+            + 2.7 * merchant_risk
+            - 0.006 * device_age
+            + 0.4 * (region == "east")
+        )
         # Non-deterministic outcomes conditional on observable features are
         # generated with a fixed RNG seed for reproducible, nontrivial learning.
         y = (rng.random(rows) < (1 / (1 + np.exp(-np.clip(score, -30, 30))))).astype(int)
         if len(np.unique(y)) != 2:
             raise ValueError("selected synthetic configuration produced only one class")
-        frame = pd.DataFrame({"amount": amount, "frequency": frequency, "region": region,
-                              "merchant_risk": merchant_risk, "device_age_days": device_age, "risk": y})
+        frame = pd.DataFrame(
+            {
+                "amount": amount,
+                "frequency": frequency,
+                "region": region,
+                "merchant_risk": merchant_risk,
+                "device_age_days": device_age,
+                "risk": y,
+            }
+        )
         name, target = "Synthetic transaction risk", "risk"
     else:
         date_index = np.arange(rows)
         weekday = date_index % 7
         price = np.round(rng.uniform(8, 18, rows), 2)
         promotion = rng.integers(0, 2, rows)
-        demand = np.round(np.maximum(0, 135 - 4.0 * price + 24 * promotion
-                                     + 18 * np.sin(weekday * 2 * np.pi / 7)
-                                     + .015 * date_index + rng.normal(0, 5, rows)), 2)
-        frame = pd.DataFrame({"date_index": date_index, "price": price, "promotion": promotion,
-                              "weekday": weekday, "demand": demand})
+        demand = np.round(
+            np.maximum(
+                0,
+                135
+                - 4.0 * price
+                + 24 * promotion
+                + 18 * np.sin(weekday * 2 * np.pi / 7)
+                + 0.015 * date_index
+                + rng.normal(0, 5, rows),
+            ),
+            2,
+        )
+        frame = pd.DataFrame(
+            {"date_index": date_index, "price": price, "promotion": promotion, "weekday": weekday, "demand": demand}
+        )
         name, target = "Synthetic demand", "demand"
     source = f"ModelOps Studio synthetic example; seed={seed}; rows={rows}; not real-world transaction or demand data"
-    return ingest(store, frame.to_csv(index=False, lineterminator="\n").encode("utf-8"), name, target,
-                  problem, actor, source=source, license="Synthetic generated data (CC0-1.0)", format="csv")
+    return ingest(
+        store,
+        frame.to_csv(index=False, lineterminator="\n").encode("utf-8"),
+        name,
+        target,
+        problem,
+        actor,
+        source=source,
+        license="Synthetic generated data (CC0-1.0)",
+        format="csv",
+    )

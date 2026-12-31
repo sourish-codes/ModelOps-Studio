@@ -5,6 +5,7 @@ artifacts under the local model storage root. No public artifact upload exists.
 The router owns a single active endpoint; model preparation occurs before the
 short active-pointer commit. Each prediction captures an immutable runtime.
 """
+
 from __future__ import annotations
 
 from collections import Counter, defaultdict
@@ -49,9 +50,7 @@ def _id() -> str:
 
 
 def _stamp(epoch: float | None = None) -> str:
-    return datetime.fromtimestamp(
-        time.time() if epoch is None else epoch, tz=timezone.utc
-    ).isoformat()
+    return datetime.fromtimestamp(time.time() if epoch is None else epoch, tz=timezone.utc).isoformat()
 
 
 def _epoch(record: dict) -> float:
@@ -181,17 +180,18 @@ def _build_references(model: dict, features: list[str], schema: dict) -> dict[st
                     lo, hi = float(values.min()), float(values.max())
                     epslo = max(1e-12, abs(lo) * 1e-12)
                     epshi = max(1e-12, abs(hi) * 1e-12)
-                    edges = np.unique(
-                        [lo - epslo, *np.quantile(values, np.arange(1, 10) / 10), hi + epshi]
-                    )
+                    edges = np.unique([lo - epslo, *np.quantile(values, np.arange(1, 10) / 10), hi + epshi])
                     bins = tuple(int(v) for v in np.searchsorted(edges, values, side="right"))
                 else:
                     edges, bins = (), ()
                 count = max(missing + len(bins), int(entry.get("count", 0)))
                 references[name] = FeatureReference(
-                    kind=kind, edges=tuple(float(v) for v in edges),
-                    sample_bins=bins, counts=dict(Counter(bins)),
-                    reference_count=count, missing_count=missing,
+                    kind=kind,
+                    edges=tuple(float(v) for v in edges),
+                    sample_bins=bins,
+                    counts=dict(Counter(bins)),
+                    reference_count=count,
+                    missing_count=missing,
                 )
             else:
                 raw_counts = {str(k): max(0, int(v)) for k, v in entry.get("counts", {}).items()}
@@ -199,9 +199,14 @@ def _build_references(model: dict, features: list[str], schema: dict) -> dict[st
                 counts = {category_codes[key]: count for key, count in raw_counts.items()}
                 count = max(missing + sum(counts.values()), int(entry.get("count", 0)))
                 references[name] = FeatureReference(
-                    kind=kind, category_codes=category_codes, counts=counts,
-                    reference_count=count, missing_count=missing,
-                    other_code=category_codes.get(entry.get("other_key", "__other__")) if entry.get("truncated_categories") else None,
+                    kind=kind,
+                    category_codes=category_codes,
+                    counts=counts,
+                    reference_count=count,
+                    missing_count=missing,
+                    other_code=category_codes.get(entry.get("other_key", "__other__"))
+                    if entry.get("truncated_categories")
+                    else None,
                 )
         except (TypeError, ValueError, OverflowError):
             raise ValueError("Invalid stored drift reference") from None
@@ -264,21 +269,26 @@ class ReleaseService:
             for record in tx.list("deployments"):
                 if record.get("status") in {"preparing", "validating", "warming_up", "rolling_back"}:
                     result = {
-                        **record, "status": "failed", "error": "Interrupted before activation",
+                        **record,
+                        "status": "failed",
+                        "error": "Interrupted before activation",
                         "finished_at": _stamp(),
                     }
                     tx.put("deployments", record["id"], result)
-                    tx.audit("system", "release.interrupted", record["id"], {
-                        "model_id": record.get("model_id")
-                    })
+                    tx.audit("system", "release.interrupted", record["id"], {"model_id": record.get("model_id")})
 
     @property
     def active(self) -> dict | None:
         with self._active_lock:
-            return None if self._active is None else {
-                **self._active, "healthy": self._runtime is not None,
-                "restore_error": self._restore_error,
-            }
+            return (
+                None
+                if self._active is None
+                else {
+                    **self._active,
+                    "healthy": self._runtime is not None,
+                    "restore_error": self._restore_error,
+                }
+            )
 
     def _model(self, model_id: str) -> dict:
         result = self.store.get("models", model_id)
@@ -347,8 +357,12 @@ class ReleaseService:
             raise ValueError("Artifact lacks a usable prediction pipeline")
         classes = tuple(_scalar(v) for v in getattr(pipeline, "classes_", []))
         runtime = Runtime(
-            model=dict(model), pipeline=pipeline, features=features, schema=schema,
-            references=_build_references(model, features, schema), classes=classes,
+            model=dict(model),
+            pipeline=pipeline,
+            features=features,
+            schema=schema,
+            references=_build_references(model, features, schema),
+            classes=classes,
         )
         if timings is not None:
             timings["initialization_ms"] = (time.perf_counter() - load_started) * 1000
@@ -376,7 +390,8 @@ class ReleaseService:
                 self._restore_error = str(exc)
         if self._restore_error:
             self._alert(
-                "artifact_integrity", "critical",
+                "artifact_integrity",
+                "critical",
                 "Committed model could not be restored; prediction endpoint is unavailable.",
                 record.get("model_id"),
             )
@@ -391,21 +406,31 @@ class ReleaseService:
                 if item.get("category") != category or item.get("model_id") != model_id:
                     continue
                 if item.get("status") == "open" or (
-                    item.get("status") == "acknowledged"
-                    and now - float(item.get("last_seen_ts", 0)) < 900
+                    item.get("status") == "acknowledged" and now - float(item.get("last_seen_ts", 0)) < 900
                 ):
                     item = {
-                        **item, "last_seen": _stamp(now), "last_seen_ts": now,
+                        **item,
+                        "last_seen": _stamp(now),
+                        "last_seen_ts": now,
                         "count": int(item.get("count", 1)) + 1,
-                        "description": description, "severity": severity,
+                        "description": description,
+                        "severity": severity,
                     }
                     tx.put("alerts", item["id"], item)
                     return item
             record = {
-                "id": _id(), "category": category, "severity": severity,
-                "status": "open", "description": description, "model_id": model_id,
-                "created_at": _stamp(now), "ts": now, "last_seen": _stamp(now),
-                "last_seen_ts": now, "count": 1, "history": [],
+                "id": _id(),
+                "category": category,
+                "severity": severity,
+                "status": "open",
+                "description": description,
+                "model_id": model_id,
+                "created_at": _stamp(now),
+                "ts": now,
+                "last_seen": _stamp(now),
+                "last_seen_ts": now,
+                "count": 1,
+                "history": [],
             }
             tx.put("alerts", record["id"], record)
             return record
@@ -418,11 +443,18 @@ class ReleaseService:
             if record.get("status") in {"acknowledged", "resolved"}:
                 return record
             record = {
-                **record, "status": "acknowledged",
-                "acknowledged_at": _stamp(), "acknowledged_by": actor,
-                "history": list(record.get("history", [])) + [{
-                    "event": "acknowledged", "actor": actor, "timestamp": _stamp(),
-                }],
+                **record,
+                "status": "acknowledged",
+                "acknowledged_at": _stamp(),
+                "acknowledged_by": actor,
+                "history": list(record.get("history", []))
+                + [
+                    {
+                        "event": "acknowledged",
+                        "actor": actor,
+                        "timestamp": _stamp(),
+                    }
+                ],
             }
             tx.put("alerts", alert_id, record)
             tx.audit(actor, "alert.acknowledged", alert_id, {"category": record["category"]})
@@ -437,11 +469,20 @@ class ReleaseService:
             if record.get("status") == "resolved":
                 return record
             record = {
-                **record, "status": "resolved", "resolved_by": actor,
-                "resolved_at": _stamp(), "resolution_reason": reason,
-                "history": list(record.get("history", [])) + [{
-                    "event": "resolved", "actor": actor, "timestamp": _stamp(), "reason": reason,
-                }],
+                **record,
+                "status": "resolved",
+                "resolved_by": actor,
+                "resolved_at": _stamp(),
+                "resolution_reason": reason,
+                "history": list(record.get("history", []))
+                + [
+                    {
+                        "event": "resolved",
+                        "actor": actor,
+                        "timestamp": _stamp(),
+                        "reason": reason,
+                    }
+                ],
             }
             tx.put("alerts", alert_id, record)
             tx.audit(actor, "alert.resolved", alert_id, {"category": record["category"], "reason": reason})
@@ -451,9 +492,14 @@ class ReleaseService:
         reason = _text(reason, "Release reason")
         started, begin_epoch = time.perf_counter(), time.time()
         record = {
-            "id": _id(), "model_id": model_id, "action": action,
-            "status": "preparing", "reason": reason, "actor": actor,
-            "created_at": _stamp(begin_epoch), "ts": begin_epoch,
+            "id": _id(),
+            "model_id": model_id,
+            "action": action,
+            "status": "preparing",
+            "reason": reason,
+            "actor": actor,
+            "created_at": _stamp(begin_epoch),
+            "ts": begin_epoch,
             "previous_model_id": None,
         }
         with self._release_lock:
@@ -465,7 +511,8 @@ class ReleaseService:
             try:
                 model = self._model(model_id)
                 record.update(
-                    model_name=model.get("name"), model_version=model.get("version"),
+                    model_name=model.get("name"),
+                    model_version=model.get("version"),
                     status="validating",
                 )
                 self.store.put("deployments", record["id"], record)
@@ -506,39 +553,69 @@ class ReleaseService:
                         if prior:
                             old_deployment = tx.get("deployments", prior["deployment_id"])
                             if old_deployment:
-                                tx.put("deployments", old_deployment["id"], {
-                                    **old_deployment, "status": "superseded",
-                                    "superseded_at": _stamp(),
-                                })
+                                tx.put(
+                                    "deployments",
+                                    old_deployment["id"],
+                                    {
+                                        **old_deployment,
+                                        "status": "superseded",
+                                        "superseded_at": _stamp(),
+                                    },
+                                )
                             if prior["model_id"] != model_id:
                                 old_model = tx.get("models", prior["model_id"])
                                 if old_model and old_model.get("status") == "deployed":
-                                    tx.put("models", old_model["id"], {
-                                        **old_model, "status": "superseded",
-                                    })
+                                    tx.put(
+                                        "models",
+                                        old_model["id"],
+                                        {
+                                            **old_model,
+                                            "status": "superseded",
+                                        },
+                                    )
                         record.update(
-                            status="active", activated_at=_stamp(),
+                            status="active",
+                            activated_at=_stamp(),
                             precommit_ms=(time.perf_counter() - started) * 1000,
-                            duration_ms=None, switch_ms=None,
+                            duration_ms=None,
+                            switch_ms=None,
                         )
                         new_active = {
-                            "id": "current", "deployment_id": record["id"],
-                            "model_id": model_id, "model_name": model.get("name"),
-                            "model_version": model.get("version"), "activated_at": _stamp(),
-                            "features": runtime.features, "schema": runtime.schema,
-                            "problem": model["problem"], "healthy": True,
-                            "classes": list(runtime.classes), "startup_time_ms": record["prepare_ms"],
+                            "id": "current",
+                            "deployment_id": record["id"],
+                            "model_id": model_id,
+                            "model_name": model.get("name"),
+                            "model_version": model.get("version"),
+                            "activated_at": _stamp(),
+                            "features": runtime.features,
+                            "schema": runtime.schema,
+                            "problem": model["problem"],
+                            "healthy": True,
+                            "classes": list(runtime.classes),
+                            "startup_time_ms": record["prepare_ms"],
                         }
-                        tx.put("models", model_id, {
-                            **exact, "status": "deployed",
-                            "approved_at": exact.get("approved_at") or _stamp(),
-                        })
+                        tx.put(
+                            "models",
+                            model_id,
+                            {
+                                **exact,
+                                "status": "deployed",
+                                "approved_at": exact.get("approved_at") or _stamp(),
+                            },
+                        )
                         tx.put("deployments", record["id"], record)
                         tx.put("active", "current", new_active)
-                        tx.audit(actor, f"release.{action}", record["id"], {
-                            "model_id": model_id, "previous_model_id": record["previous_model_id"],
-                            "reason": reason, "prepare_ms": record["prepare_ms"],
-                        })
+                        tx.audit(
+                            actor,
+                            f"release.{action}",
+                            record["id"],
+                            {
+                                "model_id": model_id,
+                                "previous_model_id": record["previous_model_id"],
+                                "reason": reason,
+                                "prepare_ms": record["prepare_ms"],
+                            },
+                        )
                     self._runtime, self._active = runtime, new_active
                     self._restore_error = None
                     # Measure through commit and in-memory pointer promotion.
@@ -546,17 +623,27 @@ class ReleaseService:
                     record["duration_ms"] = (time.perf_counter() - started) * 1000
             except (ValueError, KeyError) as exc:
                 record.update(
-                    status="failed", error=str(exc),
+                    status="failed",
+                    error=str(exc),
                     duration_ms=(time.perf_counter() - started) * 1000,
                 )
                 self.store.put("deployments", record["id"], record)
                 self._alert(
-                    "deployment_failed", "critical" if not previous else "warning",
-                    f"Model release rejected: {str(exc)[:300]}", model_id,
+                    "deployment_failed",
+                    "critical" if not previous else "warning",
+                    f"Model release rejected: {str(exc)[:300]}",
+                    model_id,
                 )
-                self._audit(actor, f"release.{action}.failed", record["id"], {
-                    "model_id": model_id, "error": str(exc), "previous_model_id": record["previous_model_id"],
-                })
+                self._audit(
+                    actor,
+                    f"release.{action}.failed",
+                    record["id"],
+                    {
+                        "model_id": model_id,
+                        "error": str(exc),
+                        "previous_model_id": record["previous_model_id"],
+                    },
+                )
                 raise
             # Final timing metadata is supplementary: release is already committed.
             # A logging failure must never change a successful release to failed.
@@ -578,10 +665,12 @@ class ReleaseService:
                 raise ValueError("No active deployment to roll back")
             eligible = sorted(
                 [
-                    item for item in self.store.list("deployments")
+                    item
+                    for item in self.store.list("deployments")
                     if item.get("status") in _SUCCESS_STATES and item.get("model_id") != active["model_id"]
                 ],
-                key=_epoch, reverse=True,
+                key=_epoch,
+                reverse=True,
             )
             if not eligible:
                 raise ValueError("No previous successful release exists")
@@ -595,13 +684,13 @@ class ReleaseService:
         frame = _frame(values, runtime.features, runtime.schema)
         prediction = _scalar(runtime.pipeline.predict(frame)[0])
         confidence = None
-        if runtime.model["problem"] == "classification" and callable(
-            getattr(runtime.pipeline, "predict_proba", None)
-        ):
+        if runtime.model["problem"] == "classification" and callable(getattr(runtime.pipeline, "predict_proba", None)):
             probabilities = np.asarray(runtime.pipeline.predict_proba(frame)[0], dtype=float)
             if (
-                not len(probabilities) or not np.isfinite(probabilities).all()
-                or (probabilities < 0).any() or (probabilities > 1).any()
+                not len(probabilities)
+                or not np.isfinite(probabilities).all()
+                or (probabilities < 0).any()
+                or (probabilities > 1).any()
             ):
                 raise ValueError("Model produced invalid confidence values")
             if runtime.classes and len(runtime.classes) == len(probabilities):
@@ -639,12 +728,16 @@ class ReleaseService:
         with self._active_lock:
             runtime, active = self._runtime, self._active
         event = {
-            "id": request_id, "prediction_id": request_id, "request_id": request_id,
+            "id": request_id,
+            "prediction_id": request_id,
+            "request_id": request_id,
             "model_id": active["model_id"] if active else None,
             "model_name": active.get("model_name") if active else None,
             "model_version": active.get("model_version") if active else None,
             "problem": runtime.model["problem"] if runtime else None,
-            "created_at": _stamp(now), "ts": now, "success": False,
+            "created_at": _stamp(now),
+            "ts": now,
+            "success": False,
         }
         try:
             if runtime is None:
@@ -655,12 +748,11 @@ class ReleaseService:
             except Exception:
                 raise ValueError("Model prediction failed") from None
             event.update(
-                prediction=output, confidence=confidence, success=True,
+                prediction=output,
+                confidence=confidence,
+                success=True,
                 # Quantized features and category indices only; never persist raw inputs.
-                feature_bins={
-                    name: reference.encode(values[name])
-                    for name, reference in runtime.references.items()
-                },
+                feature_bins={name: reference.encode(values[name]) for name, reference in runtime.references.items()},
                 classes=list(runtime.classes),
             )
         except ValueError:
@@ -676,9 +768,18 @@ class ReleaseService:
         event["latency_ms"] = (time.perf_counter() - started) * 1000
         self._record_prediction(event)
         return {
-            k: event[k] for k in (
-                "id", "prediction_id", "request_id", "model_id", "model_name",
-                "model_version", "prediction", "confidence", "created_at", "latency_ms"
+            k: event[k]
+            for k in (
+                "id",
+                "prediction_id",
+                "request_id",
+                "model_id",
+                "model_name",
+                "model_version",
+                "prediction",
+                "confidence",
+                "created_at",
+                "latency_ms",
             )
         }
 
@@ -691,8 +792,10 @@ class ReleaseService:
                 raise ValueError("Outcome has already been recorded for this prediction")
             if prediction.get("problem") == "regression":
                 if (
-                    isinstance(outcome, bool) or not isinstance(outcome, (int, float))
-                    or not math.isfinite(float(outcome)) or abs(float(outcome)) > 1e15
+                    isinstance(outcome, bool)
+                    or not isinstance(outcome, (int, float))
+                    or not math.isfinite(float(outcome))
+                    or abs(float(outcome)) > 1e15
                 ):
                     raise ValueError("Regression outcome must be a finite bounded number")
                 value = _scalar(outcome)
@@ -706,9 +809,13 @@ class ReleaseService:
                 value = matches[0]
             now = time.time()
             result = {
-                "id": prediction_id, "prediction_id": prediction_id,
-                "model_id": prediction["model_id"], "model_version": prediction.get("model_version"),
-                "outcome": value, "created_at": _stamp(now), "ts": now,
+                "id": prediction_id,
+                "prediction_id": prediction_id,
+                "model_id": prediction["model_id"],
+                "model_version": prediction.get("model_version"),
+                "outcome": value,
+                "created_at": _stamp(now),
+                "ts": now,
             }
             tx.put("feedback", prediction_id, result)
             tx.audit(actor, "prediction.feedback", prediction_id, {"model_id": result["model_id"]})
@@ -728,34 +835,41 @@ class ReleaseService:
             baseline = metrics.get("accuracy")
             measured = performance.get("accuracy")
             if baseline is not None and measured is not None and float(baseline) - measured >= 0.15:
-                self._alert("performance_degradation", "warning", (
-                    f"Labeled-feedback accuracy {measured:.3f} vs. held-out {float(baseline):.3f} "
-                    f"on {performance['feedback_count']} linked outcomes in the last hour; review sample bias."
-                ), model_id)
+                self._alert(
+                    "performance_degradation",
+                    "warning",
+                    (
+                        f"Labeled-feedback accuracy {measured:.3f} vs. held-out {float(baseline):.3f} "
+                        f"on {performance['feedback_count']} linked outcomes in the last hour; review sample bias."
+                    ),
+                    model_id,
+                )
         else:
             baseline = metrics.get("mae")
             measured = performance.get("mae")
             if baseline is not None and measured is not None and measured > max(1e-9, float(baseline) * 1.5):
-                self._alert("performance_degradation", "warning", (
-                    f"Labeled-feedback MAE {measured:.6g} vs. held-out {float(baseline):.6g} "
-                    f"on {performance['feedback_count']} linked outcomes in the last hour; review sample bias."
-                ), model_id)
+                self._alert(
+                    "performance_degradation",
+                    "warning",
+                    (
+                        f"Labeled-feedback MAE {measured:.6g} vs. held-out {float(baseline):.6g} "
+                        f"on {performance['feedback_count']} linked outcomes in the last hour; review sample bias."
+                    ),
+                    model_id,
+                )
 
     def _events(self, minutes: int, model_id: str | None = None, before: float | None = None) -> list[dict]:
         end = time.time() if before is None else before
         cutoff = end - minutes * 60
         return [
-            item for item in self.store.list("prediction_events")
-            if cutoff <= _epoch(item) <= end
-            and (model_id is None or item.get("model_id") == model_id)
+            item
+            for item in self.store.list("prediction_events")
+            if cutoff <= _epoch(item) <= end and (model_id is None or item.get("model_id") == model_id)
         ]
 
     def _performance(self, events: list[dict]) -> dict:
         feedback = {item["prediction_id"]: item for item in self.store.list("feedback")}
-        matched = [
-            (item, feedback[item["id"]]) for item in events
-            if item.get("success") and item["id"] in feedback
-        ]
+        matched = [(item, feedback[item["id"]]) for item in events if item.get("success") and item["id"] in feedback]
         result: dict[str, Any] = {"feedback_count": len(matched)}
         if not matched:
             return {**result, "status": "insufficient_labels"}
@@ -763,15 +877,10 @@ class ReleaseService:
         if len(problems) != 1:
             return {**result, "status": "mixed_problem_types"}
         if problems == {"classification"}:
-            result["accuracy"] = sum(
-                item["prediction"] == fb["outcome"] for item, fb in matched
-            ) / len(matched)
+            result["accuracy"] = sum(item["prediction"] == fb["outcome"] for item, fb in matched) / len(matched)
         else:
-            errors = np.asarray([
-                float(item["prediction"]) - float(fb["outcome"])
-                for item, fb in matched
-            ])
-            result.update(mae=float(np.abs(errors).mean()), rmse=float(np.sqrt(np.mean(errors ** 2))))
+            errors = np.asarray([float(item["prediction"]) - float(fb["outcome"]) for item, fb in matched])
+            result.update(mae=float(np.abs(errors).mean()), rmse=float(np.sqrt(np.mean(errors**2))))
         result["status"] = "measured" if len(matched) >= MIN_SAMPLES else "limited_labels"
         return result
 
@@ -784,10 +893,14 @@ class ReleaseService:
             return
         error_rate = sum(not item.get("success") for item in recent) / len(recent)
         if error_rate > 0.05:
-            self._alert("prediction_error_rate", "warning", f"Five-minute error rate is {error_rate:.1%}.", active["model_id"])
+            self._alert(
+                "prediction_error_rate", "warning", f"Five-minute error rate is {error_rate:.1%}.", active["model_id"]
+            )
         timings = [item["latency_ms"] for item in recent if item.get("success")]
         if timings and float(np.percentile(timings, 95)) > 1000:
-            self._alert("high_latency", "warning", "Five-minute successful prediction P95 exceeds 1000 ms.", active["model_id"])
+            self._alert(
+                "high_latency", "warning", "Five-minute successful prediction P95 exceeds 1000 ms.", active["model_id"]
+            )
 
     def overview(self, window_minutes: int = 60) -> dict:
         window_minutes = _window(window_minutes)
@@ -807,9 +920,7 @@ class ReleaseService:
                 models[item["model_id"]].append(item)
         active = self.active
         active_events = models.get(active["model_id"], []) if active else []
-        confidences = [
-            float(item["confidence"]) for item in active_events if item.get("confidence") is not None
-        ]
+        confidences = [float(item["confidence"]) for item in active_events if item.get("confidence") is not None]
         try:
             mem = self._process.memory_info().rss
             cpu = self._process.cpu_percent(interval=None)
@@ -819,10 +930,7 @@ class ReleaseService:
         if active and active.get("problem") == "regression" and active_successes:
             vals = [float(item["prediction"]) for item in active_successes]
             hist, edges = np.histogram(vals, bins=10)
-            distributions = {
-                f"{edges[i]:.5g} to {edges[i+1]:.5g} (bin {i+1})": int(v)
-                for i, v in enumerate(hist)
-            }
+            distributions = {f"{edges[i]:.5g} to {edges[i + 1]:.5g} (bin {i + 1})": int(v) for i, v in enumerate(hist)}
         else:
             distributions = dict(Counter(str(item["prediction"]) for item in active_successes))
         feature_distributions = {}
@@ -837,22 +945,29 @@ class ReleaseService:
                 feature_distributions = {
                     name: {
                         "kind": ref.kind,
-                        "reference_bins": {str(k): v for k,v in (ref.counts or {}).items()},
-                        "incoming_bins": dict(Counter(
-                            str(item.get("feature_bins", {}).get(name)) for item in active_successes
-                        )),
+                        "reference_bins": {str(k): v for k, v in (ref.counts or {}).items()},
+                        "incoming_bins": dict(
+                            Counter(str(item.get("feature_bins", {}).get(name)) for item in active_successes)
+                        ),
                         "reference_missing_count": ref.missing_count,
                         "bucket_labels": "ordinal numeric bins or categorical indices; None = missing",
-                    } for name,ref in refs.items()
+                    }
+                    for name, ref in refs.items()
                 }
         return {
-            "window_minutes": window_minutes, "window_start": _stamp(time.time() - window_minutes * 60),
-            "window_end": _stamp(), "requests": len(events),
-            "successes": len(successes), "errors": errors,
+            "window_minutes": window_minutes,
+            "window_start": _stamp(time.time() - window_minutes * 60),
+            "window_end": _stamp(),
+            "requests": len(events),
+            "successes": len(successes),
+            "errors": errors,
             "success_rate": len(successes) / len(events) if events else None,
             "throughput_rps": len(events) / (window_minutes * 60),
-            "p50_ms": pct(50), "p95_ms": pct(95), "p99_ms": pct(99),
-            "active": active, "prediction_distribution": distributions,
+            "p50_ms": pct(50),
+            "p95_ms": pct(95),
+            "p99_ms": pct(99),
+            "active": active,
+            "prediction_distribution": distributions,
             "feature_distributions": feature_distributions,
             "model_age_seconds": model_age_seconds,
             "mean_confidence": float(np.mean(confidences)) if confidences else None,
@@ -861,19 +976,21 @@ class ReleaseService:
                 model_id: self._performance(model_events) for model_id, model_events in models.items()
             },
             "alerts": sorted(self.store.list("alerts"), key=_epoch, reverse=True),
-            "traffic": [
-                {"timestamp": _stamp(key), **value} for key, value in sorted(buckets.items())
-            ],
+            "traffic": [{"timestamp": _stamp(key), **value} for key, value in sorted(buckets.items())],
             "resources": {"cpu_percent": cpu, "rss_bytes": mem},
             "telemetry": {
-                "retention_days": 7, "maximum_events": MAX_EVENTS + 127,
+                "retention_days": 7,
+                "maximum_events": MAX_EVENTS + 127,
                 "numeric_samples": "quantized reference bins; no raw prediction features",
             },
         }
 
     def drift_check(
-        self, model_id: str | None = None, window_minutes: int = 60,
-        actor: str = "system", thresholds: dict | None = None,
+        self,
+        model_id: str | None = None,
+        window_minutes: int = 60,
+        actor: str = "system",
+        thresholds: dict | None = None,
     ) -> dict:
         window_minutes = _window(window_minutes)
         active = self.active
@@ -890,14 +1007,17 @@ class ReleaseService:
                 if key == "minimum_samples":
                     if isinstance(value, bool) or not isinstance(value, int) or not 10 <= value <= MAX_EVENTS:
                         raise ValueError("Minimum sample size must be an integer from 10 to 10000")
-                elif isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 < value <= (10 if key == "psi" else 1):
+                elif (
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(value)
+                    or not 0 < value <= (10 if key == "psi" else 1)
+                ):
                     raise ValueError("Drift threshold is out of range")
         minimum = cfg["minimum_samples"]
         names, schema = _feature_schema(model)
         refs = _build_references(model, names, schema)
-        events = [
-            item for item in self._events(window_minutes, model_id) if item.get("success")
-        ]
+        events = [item for item in self._events(window_minutes, model_id) if item.get("success")]
         reports = []
         numeric_tests = max(1, sum(ref.kind == "numeric" for ref in refs.values()))
         for name, reference in refs.items():
@@ -905,24 +1025,33 @@ class ReleaseService:
             observed = [v for v in incoming if v is not None]
             observed_counts = dict(Counter(observed))
             ref_sample_count = (
-                len(reference.sample_bins) if reference.kind == "numeric"
-                else sum((reference.counts or {}).values())
+                len(reference.sample_bins) if reference.kind == "numeric" else sum((reference.counts or {}).values())
             )
             missing_delta = (
                 (len(incoming) - len(observed)) / len(incoming)
                 - reference.missing_count / max(1, reference.reference_count)
-                if incoming else None
+                if incoming
+                else None
             )
             report = {
-                "feature": name, "kind": reference.kind, "status": "insufficient_data",
-                "reference_count": ref_sample_count, "window_count": len(observed),
-                "missing_rate_change": missing_delta, "ks_statistic": None,
-                "p_value": None, "adjusted_p_value": None, "psi": None,
-                "js_divergence": None, "new_category_rate": None,
+                "feature": name,
+                "kind": reference.kind,
+                "status": "insufficient_data",
+                "reference_count": ref_sample_count,
+                "window_count": len(observed),
+                "missing_rate_change": missing_delta,
+                "ks_statistic": None,
+                "p_value": None,
+                "adjusted_p_value": None,
+                "psi": None,
+                "js_divergence": None,
+                "new_category_rate": None,
             }
             strong_missing = (
-                missing_delta is not None and reference.reference_count >= minimum
-                and len(incoming) >= minimum and abs(missing_delta) >= cfg["missing_rate_change"]
+                missing_delta is not None
+                and reference.reference_count >= minimum
+                and len(incoming) >= minimum
+                and abs(missing_delta) >= cfg["missing_rate_change"]
             )
             if ref_sample_count < minimum or len(observed) < minimum:
                 if strong_missing:
@@ -939,20 +1068,24 @@ class ReleaseService:
                 adjusted = min(1.0, p * numeric_tests)
                 psi = _psi(reference.counts or {}, observed_counts)
                 report.update(
-                    ks_statistic=float(statistic.statistic), p_value=p,
-                    adjusted_p_value=adjusted, psi=psi,
+                    ks_statistic=float(statistic.statistic),
+                    p_value=p,
+                    adjusted_p_value=adjusted,
+                    psi=psi,
                 )
-                changed |= (
-                    adjusted < cfg["alpha"] and statistic.statistic >= cfg["minimum_ks_effect"]
-                ) or psi >= cfg["psi"]
+                changed |= (adjusted < cfg["alpha"] and statistic.statistic >= cfg["minimum_ks_effect"]) or psi >= cfg[
+                    "psi"
+                ]
             else:
                 js = _js(reference.counts or {}, observed_counts)
                 new_rate = observed_counts.get(-1, 0) / len(observed) if reference.other_code is None else None
                 report.update(
-                    js_divergence=js, new_category_rate=new_rate,
+                    js_divergence=js,
+                    new_category_rate=new_rate,
                     other_bucket_rate=(
                         observed_counts.get(reference.other_code, 0) / len(observed)
-                        if reference.other_code is not None else None
+                        if reference.other_code is not None
+                        else None
                     ),
                     missing_categories=sum(
                         value > 0 and observed_counts.get(key, 0) == 0
@@ -964,13 +1097,17 @@ class ReleaseService:
             reports.append(report)
         now = time.time()
         previous = [
-            item for item in self._events(window_minutes, model_id, before=now-window_minutes*60)
+            item
+            for item in self._events(window_minutes, model_id, before=now - window_minutes * 60)
             if item.get("success")
         ]
         prediction_shift = {
-            "status": "insufficient_data", "reference_count": len(previous),
-            "window_count": len(events), "js_divergence": None,
-            "ks_statistic": None, "p_value": None,
+            "status": "insufficient_data",
+            "reference_count": len(previous),
+            "window_count": len(events),
+            "js_divergence": None,
+            "ks_statistic": None,
+            "p_value": None,
         }
         if len(previous) >= minimum and len(events) >= minimum:
             if model.get("problem") == "classification":
@@ -988,45 +1125,58 @@ class ReleaseService:
                     [float(item["prediction"]) for item in events],
                 )
                 prediction_shift.update(
-                    ks_statistic=float(stat.statistic), p_value=float(stat.pvalue),
-                    status="drift_detected" if (
-                        stat.pvalue < cfg["alpha"] and stat.statistic >= cfg["minimum_ks_effect"]
-                    ) else "stable",
+                    ks_statistic=float(stat.statistic),
+                    p_value=float(stat.pvalue),
+                    status="drift_detected"
+                    if (stat.pvalue < cfg["alpha"] and stat.statistic >= cfg["minimum_ks_effect"])
+                    else "stable",
                 )
-        previous_conf = [
-            float(item["confidence"]) for item in previous if item.get("confidence") is not None
-        ]
-        incoming_conf = [
-            float(item["confidence"]) for item in events if item.get("confidence") is not None
-        ]
+        previous_conf = [float(item["confidence"]) for item in previous if item.get("confidence") is not None]
+        incoming_conf = [float(item["confidence"]) for item in events if item.get("confidence") is not None]
         confidence_shift = {
-            "status": "insufficient_data", "reference_count": len(previous_conf),
-            "window_count": len(incoming_conf), "ks_statistic": None, "p_value": None,
+            "status": "insufficient_data",
+            "reference_count": len(previous_conf),
+            "window_count": len(incoming_conf),
+            "ks_statistic": None,
+            "p_value": None,
         }
         if len(previous_conf) >= minimum and len(incoming_conf) >= minimum:
             confidence_test = ks_2samp(previous_conf, incoming_conf)
             confidence_shift.update(
-                ks_statistic=float(confidence_test.statistic), p_value=float(confidence_test.pvalue),
-                status="drift_detected" if (
-                    confidence_test.pvalue < cfg["alpha"] and confidence_test.statistic >= cfg["minimum_ks_effect"]
-                ) else "stable",
+                ks_statistic=float(confidence_test.statistic),
+                p_value=float(confidence_test.pvalue),
+                status="drift_detected"
+                if (confidence_test.pvalue < cfg["alpha"] and confidence_test.statistic >= cfg["minimum_ks_effect"])
+                else "stable",
             )
         statuses = [report["status"] for report in reports]
         status = (
-            "drift_detected" if (
-                "drift_detected" in statuses or prediction_shift["status"] == "drift_detected"
+            "drift_detected"
+            if (
+                "drift_detected" in statuses
+                or prediction_shift["status"] == "drift_detected"
                 or confidence_shift["status"] == "drift_detected"
             )
-            else "stable" if statuses and all(s == "stable" for s in statuses)
+            else "stable"
+            if statuses and all(s == "stable" for s in statuses)
             else "insufficient_data"
         )
         result = {
-            "id": _id(), "model_id": model_id, "dataset_id": model.get("dataset_id"),
-            "window_minutes": window_minutes, "window_start": _stamp(now-window_minutes*60),
-            "window_end": _stamp(now), "sample_count": len(events),
-            "minimum_samples": minimum, "status": status, "features": reports,
-            "thresholds": cfg, "prediction_shift": prediction_shift, "confidence_shift": confidence_shift,
-            "created_at": _stamp(now), "ts": now,
+            "id": _id(),
+            "model_id": model_id,
+            "dataset_id": model.get("dataset_id"),
+            "window_minutes": window_minutes,
+            "window_start": _stamp(now - window_minutes * 60),
+            "window_end": _stamp(now),
+            "sample_count": len(events),
+            "minimum_samples": minimum,
+            "status": status,
+            "features": reports,
+            "thresholds": cfg,
+            "prediction_shift": prediction_shift,
+            "confidence_shift": confidence_shift,
+            "created_at": _stamp(now),
+            "ts": now,
             "method_notes": (
                 "Numerical KS/PSI use quantized reference bins, with approximate p-values "
                 "on ties and Bonferroni correction. Category JSD uses indexed labels and "
@@ -1038,15 +1188,23 @@ class ReleaseService:
         if status == "drift_detected":
             changed = [r["feature"] for r in reports if r["status"] == "drift_detected"]
             self._alert(
-                "feature_drift" if changed else "prediction_drift", "warning",
+                "feature_drift" if changed else "prediction_drift",
+                "warning",
                 (
-                    f"Distribution shift in {len(changed)} feature(s); "
-                    "review labeled evidence before retraining." if changed else
-                    "Prediction or confidence distribution shifted; review labeled evidence before retraining."
+                    f"Distribution shift in {len(changed)} feature(s); review labeled evidence before retraining."
+                    if changed
+                    else "Prediction or confidence distribution shifted; review labeled evidence before retraining."
                 ),
                 model_id,
             )
-        self._audit(actor, "drift.checked", result["id"], {
-            "model_id": model_id, "status": status, "sample_count": len(events),
-        })
+        self._audit(
+            actor,
+            "drift.checked",
+            result["id"],
+            {
+                "model_id": model_id,
+                "status": status,
+                "sample_count": len(events),
+            },
+        )
         return result

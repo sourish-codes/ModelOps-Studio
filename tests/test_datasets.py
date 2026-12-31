@@ -1,4 +1,5 @@
 """Dataset ingress, immutable artifact integrity and fixture regression tests."""
+
 from __future__ import annotations
 
 import io
@@ -77,7 +78,7 @@ class DatasetTests(unittest.TestCase):
             b"amount,risk\n1,0\n2,0\n",
             b"amount,risk\n1,0.2\n2,1.9\n",
             b"amount,risk\n1,0\n2,1,3\n",
-            b"amount,risk\n1,0\n\"\n",
+            b'amount,risk\n1,0\n"\n',
             b"amount,risk\n1,0\ninf,1\n",
             b"amount,risk\n1,0\n1e100,1\n",
             b"amount,risk\n",
@@ -139,8 +140,8 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(v1["id"], v2["id"])
         frame = read_frame(self.store, v1["id"])
         self.assertSetEqual(set(frame["risk"]), {0, 1})
-        self.assertLess(frame["risk"].mean(), .35)
-        self.assertGreater(frame["risk"].mean(), .10)
+        self.assertLess(frame["risk"].mean(), 0.35)
+        self.assertGreater(frame["risk"].mean(), 0.10)
         self.assertIn("not real-world", v1["provenance"])
 
     def test_synthetic_regression_chronology(self):

@@ -1,4 +1,5 @@
 """Release, rollback, telemetry, drift and concurrency verification."""
+
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import hashlib
@@ -24,42 +25,69 @@ def fixture_model(store, model_id, version, label=0, state="approved", problem="
     root.mkdir(exist_ok=True)
     features = ["amount", "region"]
     schema = {"amount": "numeric", "region": "categorical"}
-    prep = ColumnTransformer([
-        ("numeric", SimpleImputer(strategy="median"), ["amount"]),
-        ("categorical", Pipeline([
-            ("impute", SimpleImputer(strategy="constant", fill_value="__missing__")),
-            ("encode", OneHotEncoder(handle_unknown="ignore")),
-        ]), ["region"]),
-    ])
+    prep = ColumnTransformer(
+        [
+            ("numeric", SimpleImputer(strategy="median"), ["amount"]),
+            (
+                "categorical",
+                Pipeline(
+                    [
+                        ("impute", SimpleImputer(strategy="constant", fill_value="__missing__")),
+                        ("encode", OneHotEncoder(handle_unknown="ignore")),
+                    ]
+                ),
+                ["region"],
+            ),
+        ]
+    )
     estimator = (
         DummyClassifier(strategy="constant", constant=label)
-        if problem == "classification" else DummyRegressor(strategy="constant", constant=label)
+        if problem == "classification"
+        else DummyRegressor(strategy="constant", constant=label)
     )
     pipeline = Pipeline([("preprocess", prep), ("estimator", estimator)])
-    x = pd.DataFrame({
-        "amount": list(range(100)),
-        "region": ["north", "south"] * 50,
-    })
+    x = pd.DataFrame(
+        {
+            "amount": list(range(100)),
+            "region": ["north", "south"] * 50,
+        }
+    )
     y = [0, 1] * 50 if problem == "classification" else list(range(100))
     pipeline.fit(x, y)
     path = root / f"{model_id}.joblib"
-    joblib.dump({
-        "pipeline": pipeline, "features": features, "schema": schema,
-        "problem": problem, "model_id": model_id, "target": "risk",
-    }, path)
+    joblib.dump(
+        {
+            "pipeline": pipeline,
+            "features": features,
+            "schema": schema,
+            "problem": problem,
+            "model_id": model_id,
+            "target": "risk",
+        },
+        path,
+    )
     checksum = hashlib.sha256(path.read_bytes()).hexdigest()
     record = {
-        "id": model_id, "name": "Risk", "version": version,
-        "algorithm": "dummy_fixture", "problem": problem,
-        "dataset_id": "fixture-dataset", "job_id": "fixture-job",
-        "artifact": path.relative_to(store.root).as_posix(), "checksum": checksum,
-        "metrics": {"f1": 0.9}, "evaluation": {},
+        "id": model_id,
+        "name": "Risk",
+        "version": version,
+        "algorithm": "dummy_fixture",
+        "problem": problem,
+        "dataset_id": "fixture-dataset",
+        "job_id": "fixture-job",
+        "artifact": path.relative_to(store.root).as_posix(),
+        "checksum": checksum,
+        "metrics": {"f1": 0.9},
+        "evaluation": {},
         "reference": {
             "amount": {"kind": "numeric", "values": list(range(100)), "missing": 0, "count": 100},
             "region": {"kind": "categorical", "counts": {"north": 50, "south": 50}, "missing": 0, "count": 100},
         },
-        "features": features, "schema": schema, "warmup_input": {"amount": 5.0, "region": None},
-        "status": state, "gate": {"passed": True},
+        "features": features,
+        "schema": schema,
+        "warmup_input": {"amount": 5.0, "region": None},
+        "status": state,
+        "gate": {"passed": True},
     }
     store.put("models", model_id, record)
     return record
@@ -162,9 +190,9 @@ class ReleaseTests(unittest.TestCase):
         report = self.service.drift_check()
         self.assertEqual(report["status"], "drift_detected")
         numeric, category = report["features"]
-        self.assertGreater(numeric["ks_statistic"], .9)
-        self.assertGreater(numeric["psi"], .25)
-        self.assertGreater(category["js_divergence"], .5)
+        self.assertGreater(numeric["ks_statistic"], 0.9)
+        self.assertGreater(numeric["psi"], 0.25)
+        self.assertGreater(category["js_divergence"], 0.5)
         self.assertEqual(category["new_category_rate"], 1.0)
         self.service.drift_check()
         alerts = [a for a in self.store.list("alerts") if a["category"] == "feature_drift"]
@@ -184,6 +212,7 @@ class ReleaseTests(unittest.TestCase):
                 if not release.wait(5):
                     raise RuntimeError("in-flight test timed out")
             return real_infer(runtime, features)
+
         self.service._infer = paused
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="inflight") as pool:
             future = pool.submit(self.service.predict, {"amount": 5, "region": "north"})
@@ -198,11 +227,13 @@ class ReleaseTests(unittest.TestCase):
 
     def test_concurrent_release_only_one_promotion(self):
         self.service.deploy("one", "operator")
+
         def deploy():
             try:
                 return self.service.deploy("two", "operator")["status"]
             except ValueError:
                 return "blocked"
+
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: deploy(), range(2)))
         self.assertCountEqual(results, ["active", "blocked"])
@@ -210,9 +241,15 @@ class ReleaseTests(unittest.TestCase):
 
     def test_interrupted_release_recovery_and_corruption_after_restart(self):
         self.service.deploy("one", "operator")
-        self.store.put("deployments", "interrupted", {
-            "id": "interrupted", "model_id": "two", "status": "preparing",
-        })
+        self.store.put(
+            "deployments",
+            "interrupted",
+            {
+                "id": "interrupted",
+                "model_id": "two",
+                "status": "preparing",
+            },
+        )
         restored = ReleaseService(self.store)
         self.assertEqual(restored.active["model_id"], "one")
         self.assertEqual(self.store.get("deployments", "interrupted")["status"], "failed")

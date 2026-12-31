@@ -53,19 +53,23 @@ claimed without evidence.
 
 ## CI
 
-The checked-in workflow, not yet uploaded or run on GitHub, defines backend
-tests/coverage, Python static checks (format reporting advisory during initial
-integration), frontend type/build checks (lint runs when configured), dependency audits and real Docker
-container build/smoke validation. Use read-only repository permissions and
-no required secret/GPU. Check local results and report vulnerabilities honestly
-instead of disabling failing tests or merging a broken workflow.
+[GitHub Actions](../.github/workflows/ci.yml) runs the backend and frontend
+jobs in parallel. Both must pass before Docker builds the image and checks
+the health endpoint and compiled UI. The workflow uses read-only repository
+permissions and requires no project secrets or GPU.
+
+To reproduce the formatting check, use the project virtual environment.
+
+```bash
+python -m pip install ruff==0.17.8
+python -m ruff format --check modelops tests
+```
+
+If the check reports differences, run `python -m ruff format modelops tests`,
+review the diff, and repeat the check. See [SECURITY.md](../SECURITY.md)
+for the documented dependency audit exception.
 
 References:
 - [GitHub Python build/test guidance](https://docs.github.com/en/actions/tutorials/build-and-test-code/python)
 - [Official setup-node action](https://github.com/actions/setup-node)
 - [Official setup-python action](https://github.com/actions/setup-python)
-
-Later publish only with the owner's explicit permission. No payment or
-cloud service is required for the initial local workflow. On any failure
-inspect the specific error, correct the issue and re-run the same verification
-rather than claiming configured equals executed.

@@ -1,4 +1,5 @@
 """Durable, transactional local metadata. Artifacts are stored separately."""
+
 from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -9,22 +10,32 @@ import sqlite3
 import uuid
 from typing import Iterator, Any
 
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
+
 def uid() -> str:
     return uuid.uuid4().hex
+
 
 class Transaction:
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
 
     def get(self, collection: str, record_id: str) -> dict | None:
-        row = self.conn.execute("SELECT data FROM records WHERE collection=? AND record_id=?", (collection, record_id)).fetchone()
+        row = self.conn.execute(
+            "SELECT data FROM records WHERE collection=? AND record_id=?", (collection, record_id)
+        ).fetchone()
         return json.loads(row[0]) if row else None
 
     def list(self, collection: str) -> list[dict]:
-        return [json.loads(row[0]) for row in self.conn.execute("SELECT data FROM records WHERE collection=? ORDER BY created_at DESC, record_id DESC", (collection,))]
+        return [
+            json.loads(row[0])
+            for row in self.conn.execute(
+                "SELECT data FROM records WHERE collection=? ORDER BY created_at DESC, record_id DESC", (collection,)
+            )
+        ]
 
     def put(self, collection: str, record_id: str, obj: dict) -> dict:
         if not isinstance(obj, dict):
@@ -42,10 +53,22 @@ class Transaction:
 
     def audit(self, actor: str, event: str, resource: str, details: dict | None = None) -> dict:
         record_id = uid()
-        return self.put("audit", record_id, {"id": record_id, "actor": str(actor)[:100], "event": str(event)[:120], "resource": str(resource)[:200], "details": details or {}, "created_at": now()})
+        return self.put(
+            "audit",
+            record_id,
+            {
+                "id": record_id,
+                "actor": str(actor)[:100],
+                "event": str(event)[:120],
+                "resource": str(resource)[:200],
+                "details": details or {},
+                "created_at": now(),
+            },
+        )
 
     def delete(self, collection: str, record_id: str) -> None:
         self.conn.execute("DELETE FROM records WHERE collection=? AND record_id=?", (collection, record_id))
+
 
 class Store:
     def __init__(self, root: Path | str):
@@ -65,8 +88,8 @@ class Store:
                 CREATE INDEX IF NOT EXISTS records_collection_time ON records(collection, created_at DESC);
                 CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
             """)
-            c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(?,?)",(1,now()))
-        if os.name != 'nt':
+            c.execute("INSERT OR IGNORE INTO schema_migrations VALUES(?,?)", (1, now()))
+        if os.name != "nt":
             os.chmod(self.db, 0o600)
 
     @contextmanager
@@ -108,6 +131,12 @@ class Store:
 
     def audit(self, actor: str, event: str, resource: str, details: dict | None = None) -> dict:
         record_id = uid()
-        record = {"id":record_id,"actor":str(actor)[:100],"event":str(event)[:120],"resource":str(resource)[:200],
-                  "details":details or {},"created_at":now()}
-        return self.put("audit",record_id,record)
+        record = {
+            "id": record_id,
+            "actor": str(actor)[:100],
+            "event": str(event)[:120],
+            "resource": str(resource)[:200],
+            "details": details or {},
+            "created_at": now(),
+        }
+        return self.put("audit", record_id, record)

@@ -1,19 +1,20 @@
 # ModelOps Studio
 
-**From experiment to reliable intelligence.**
+[![CI](https://github.com/sourish-codes/ModelOps-Studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sourish-codes/ModelOps-Studio/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A local-first machine learning lifecycle management platform. Move from
-versioned data to reproducible training, evaluation, approval, deployment,
-prediction, monitoring, drift review and controlled retraining in one
-auditable workspace.
+ModelOps Studio tracks a model from its training data through deployment and rollback.
+Run it locally on a CPU to compare experiments, review quality gates, approve releases
+and investigate prediction drift. The [quick start](#quick-start) opens the workspace
+on port 8009.
 
-**Status:** functional, verified local CPU-first implementation. Windows and clean-cloud tests, real browser workflows and hardened non-root Docker smoke passed. Final approved interface served at localhost:8009; see the verification report for measured results and remaining limitations. Nothing has been published to
-GitHub. Counts and live telemetry come from the real backend. The Overview and
-Monitoring charts offer a separately labeled illustrative trend when fewer than
-three time buckets have recorded traffic. Example values are never used as
-metrics or stored. The separate Phase 0 visual prototype is illustrative.
-Do not interpret this README as proof that every test, benchmark or optional
-extension passed. See [verification](docs/verification.md).
+The [first GitHub Actions run](https://github.com/sourish-codes/ModelOps-Studio/actions/runs/52969817399)
+passed all three jobs, including 37 backend tests and 12 subtests with 84% coverage.
+See the [verification report](docs/verification.md) for the test environment and limitations.
+
+Overview and Monitoring use live telemetry. Until three time buckets have recorded
+traffic, the charts can show a labeled example trend. Example values are never stored
+or included in metrics.
 
 ## What this project demonstrates
 
@@ -197,18 +198,18 @@ See [API guide](docs/api.md) for example requests and error semantics.
 ## Tests and engineering evidence
 
 ```bash
-python -m pip install pytest pytest-cov ruff
+python -m pip install pytest pytest-cov ruff==0.17.8
 python -m pytest -q --cov=modelops --cov-report=term-missing
 python -m ruff check --select E9,F63,F7,F82 modelops tests
 python -m ruff format --check modelops tests
 (cd frontend && npm ci && npm run build)
 ```
 
-Use the actual isolated virtual environment's Python on Windows. Configured
-CI checks backend tests and coverage, frontend build, dependency audits and
-a Docker smoke check. Formatting is reported as advisory during integration
-and should become a required check once all modules are formatted. It has not run on GitHub, since publication is not
-authorized.
+On Windows, run the commands with `.venv\Scripts\python.exe` in place of
+`python`. Activation is optional. The [CI workflow](.github/workflows/ci.yml)
+checks Python formatting, syntax, backend tests, frontend compilation and
+dependencies before building and smoke-testing the Docker image.
+Run `python -m ruff format modelops tests` to fix formatting locally.
 
 - [Benchmark method](docs/benchmarking.md)
 - [Verification tracker and measured results](docs/verification.md)
@@ -274,7 +275,6 @@ Historical deployment evidence uses an earlier palette. No access token or perso
 
 ## License and author
 
-ModelOps Studio · Built by **Sourish Saha** · MIT.
+Built by [Sourish Saha](https://github.com/sourish-codes) · [MIT License](LICENSE)
 
-The license describes the source rights. It does not authorize publication,
-deployment or sharing of this working copy or private runtime data.
+Keep local access tokens, datasets, trained models and tracking data private.

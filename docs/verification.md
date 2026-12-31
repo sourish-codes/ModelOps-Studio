@@ -1,6 +1,17 @@
 # ModelOps Studio verification report
 
-**29 December 2026 — local portfolio development.** No GitHub upload or public
+## GitHub Actions · 31 December 2026
+
+[Run 1](https://github.com/sourish-codes/ModelOps-Studio/actions/runs/52969817399)
+tested commit `62298e2` on `main`. The backend (1m 55s), frontend (19s) and
+Docker (2m) jobs passed. Pytest reported 37 tests and 12 subtests passed,
+one warning and 84% coverage. The advisory Ruff step flagged 12 files.
+The formatting check is now required. See the [current workflow runs](https://github.com/sourish-codes/ModelOps-Studio/actions/workflows/ci.yml)
+for results on later commits.
+
+## Local snapshot · 29 December 2026
+
+The following notes describe the state before the first push. No GitHub upload or public
 server exposure. The earlier Phase 0 prototype was visually approved and
 tested separately; all operational evidence below uses the real backend.
 
