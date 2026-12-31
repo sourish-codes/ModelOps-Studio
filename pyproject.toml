@@ -1,0 +1,17 @@
+[project]
+name = "modelops-studio"
+version = "0.1.0"
+description = "Local-first ML lifecycle control plane"
+requires-python = ">=3.12"
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools.packages.find]
+include = ["modelops*"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["integration: genuine end-to-end lifecycle tests"]
+[tool.ruff]
+line-length = 120
+target-version = "py312"

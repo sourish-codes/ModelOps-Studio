@@ -1,0 +1,837 @@
+{
+  "kind": "cpu-local-synthetic-control-plane-benchmark",
+  "started_at": "2026-12-29T10:33:48.033786+00:00",
+  "environment": {
+    "platform": "Linux",
+    "kernel": "6.18.64",
+    "architecture": "x86_64",
+    "python": "3.12.16",
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "logical_cpu_count": 9,
+    "available_affinity_cpus": 9,
+    "cgroup_cpu_max": null,
+    "cgroup_memory_max": null,
+    "memory_total_visible_bytes": 10451402752,
+    "gpu_used": false,
+    "packages": {
+      "fastapi": "0.141.1",
+      "starlette": "1.6.0",
+      "httpx": "0.28.1",
+      "mlflow": "3.19.0",
+      "scikit-learn": "1.8.0",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "scipy": "1.17.0",
+      "joblib": "1.5.3",
+      "psutil": "7.2.2",
+      "sqlalchemy": "2.1.10"
+    }
+  },
+  "source_revision": null,
+  "source_sha256": {
+    "modelops/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "modelops/datasets.py": "f63096ca6a8439835a3f52397e962c4c5d9d1d60b76b8e73085759ad8727f840",
+    "modelops/launch.py": "d82d6e8838c105df6c394309234e050ca8743af16135db685706e611e542b414",
+    "modelops/main.py": "45d4cc36414ffa4832bebadf81e2ea7c14d2aba8c8d8cdf5bc8fc98d0f692db7",
+    "modelops/release.py": "84feb179fc1b243426763ac7ce8952f3470228f23c99ecc7b71ef6ab0c006d60",
+    "modelops/security.py": "1636b1f9c8d0cea6ed3ca1c96353a98a8a2c7cc8329117813806777d8e793b21",
+    "modelops/store.py": "717d3b3078609f9fc85ecbfc63f4dace0b4224d9db3851e003148b008a1c89c5",
+    "modelops/training.py": "6f6f5e334a5fee7836f044054fcfa38af82de95447b5108c9b4e3c24b44d1d20"
+  },
+  "configuration": {
+    "dataset_seed": 42,
+    "training_seed": 42,
+    "prediction_sample_seed": 733,
+    "rows": 1500,
+    "trials": 3,
+    "request_count_per_trial": 100,
+    "concurrency": 4,
+    "rollback_requests": 40,
+    "dataset_description": "Deterministic synthetic transaction risk, not actual financial fraud",
+    "training_algorithm": "random_forest",
+    "hyperparameters": {
+      "n_estimators": 40,
+      "max_depth": 8,
+      "class_weight": "balanced"
+    },
+    "split": "stratified; 60% training, 20% validation, 20% held-out",
+    "transport": "FastAPI HTTP through Starlette TestClient in-process ASGI; no TCP network",
+    "drift_control": "Trial 1/3 unmodified heldout samples; trial 2 amount + 10000 and new region. Labels deliberately not scored after shift."
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "model_version": 1,
+      "algorithm": "random_forest",
+      "mlflow_run_id": "5ae1f73fb212479eb8da0fa6c445b149",
+      "mlflow_status": "FINISHED",
+      "mlflow_run_verified": true,
+      "mlflow_recorded_duration_ms": 3624,
+      "training_fit_seconds": 0.238389553999923,
+      "job_worker_duration_seconds": 29.664663,
+      "job_submit_to_observed_complete_ms": 30442.487364999804,
+      "max_sampled_parent_and_children_rss_bytes": 453910528,
+      "rss_samples": 458,
+      "artifact_size_bytes": 149072,
+      "artifact_checksum": "7337dee2f3cd9ef1f4b0248c6ad89b42bb26e23657dd2f7681c3dea3fb29a0be",
+      "heldout": {
+        "samples": 300,
+        "accuracy": 0.91,
+        "f1": 0.7692307692307693,
+        "precision": 0.8035714285714286,
+        "recall": 0.7377049180327869,
+        "roc_auc": 0.9517113656629398,
+        "pr_auc": 0.8489825391039614
+      },
+      "validation_f1": 0.7719298245614035,
+      "test_split_hash": "912d8abd0f15136c4f351610c4a40856922481099252edc82715dd81b707a088",
+      "baseline_f1": 0.0,
+      "quality_gate": {
+        "passed": true,
+        "duration_ms": 469.24638900009086,
+        "checks": [
+          {
+            "name": "artifact_integrity",
+            "passed": true,
+            "actual": "7337dee2f3cd9ef1f4b0248c6ad89b42bb26e23657dd2f7681c3dea3fb29a0be",
+            "threshold": "7337dee2f3cd9ef1f4b0248c6ad89b42bb26e23657dd2f7681c3dea3fb29a0be"
+          },
+          {
+            "name": "schema_compatibility",
+            "passed": true,
+            "actual": [
+              "amount",
+              "frequency",
+              "region",
+              "merchant_risk",
+              "device_age_days"
+            ],
+            "threshold": [
+              "amount",
+              "frequency",
+              "region",
+              "merchant_risk",
+              "device_age_days"
+            ]
+          },
+          {
+            "name": "heldout_evidence",
+            "passed": true,
+            "actual": "heldout",
+            "threshold": "heldout"
+          },
+          {
+            "name": "min_f1",
+            "passed": true,
+            "actual": 0.7692307692307693,
+            "threshold": 0.5
+          },
+          {
+            "name": "max_artifact_bytes",
+            "passed": true,
+            "actual": 149072,
+            "threshold": 67108864
+          },
+          {
+            "name": "min_samples",
+            "passed": true,
+            "actual": 300,
+            "threshold": 20
+          }
+        ]
+      },
+      "approval_ms": 314.9662690000241,
+      "deployment_request_ms": 599.7294179999244,
+      "deployment_prepare_ms": 181.53913500009367,
+      "deployment_service_duration_ms": 199.37798999990264,
+      "deployment_status": "active",
+      "prediction_requests": {
+        "requests": 100,
+        "successes": 100,
+        "failures": 0,
+        "status_counts": {
+          "200": 100
+        },
+        "model_versions": {
+          "1": 100
+        },
+        "success_rate": 1.0,
+        "wall_ms": 26574.816781999973,
+        "throughput_requests_s": 3.762961032631969,
+        "successful_throughput_requests_s": 3.762961032631969,
+        "request_p50_ms": 828.4182095000001,
+        "request_p95_ms": 2293.3809533,
+        "request_p99_ms": 3875.029516130001,
+        "server_inference_p50_ms": 476.86084750000646,
+        "server_inference_p95_ms": 1536.424637150116,
+        "server_inference_p99_ms": 3203.541361609951,
+        "heldout_sample_accuracy": 0.92,
+        "heldout_sample_f1": 0.7142857142857143,
+        "labeled_sample_count": 100
+      },
+      "drift": {
+        "scenario": "unshifted heldout",
+        "status": "drift_detected",
+        "comparison_ms": 77.16065599993271,
+        "report": {
+          "id": "91cf941ca6e54722b30055d60f2b247c",
+          "model_id": "6b858174d9d04597b4a7a706ea1ea98b",
+          "dataset_id": "b5dee519-817e-42ad-b48b-67d60721a0e6",
+          "window_minutes": 60,
+          "window_start": "2026-12-29T09:34:57.588581+00:00",
+          "window_end": "2026-12-29T10:34:57.588581+00:00",
+          "sample_count": 100,
+          "minimum_samples": 50,
+          "status": "drift_detected",
+          "features": [
+            {
+              "feature": "amount",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.06000000000000005,
+              "p_value": 0.8827664145085429,
+              "adjusted_p_value": 1.0,
+              "psi": 0.1075604653602285,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "frequency",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.04555555555555557,
+              "p_value": 0.9879838723370999,
+              "adjusted_p_value": 1.0,
+              "psi": 0.04509857896361359,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "region",
+              "kind": "categorical",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": null,
+              "p_value": null,
+              "adjusted_p_value": null,
+              "psi": null,
+              "js_divergence": 0.007452552618676036,
+              "new_category_rate": 0.0,
+              "other_bucket_rate": null,
+              "missing_categories": 0
+            },
+            {
+              "feature": "merchant_risk",
+              "kind": "numeric",
+              "status": "drift_detected",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.08999999999999997,
+              "p_value": 0.43420073516219193,
+              "adjusted_p_value": 1.0,
+              "psi": 0.29764917905965776,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "device_age_days",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.03666666666666668,
+              "p_value": 0.9993944776093513,
+              "adjusted_p_value": 1.0,
+              "psi": 0.05973471878668582,
+              "js_divergence": null,
+              "new_category_rate": null
+            }
+          ],
+          "thresholds": {
+            "minimum_samples": 50,
+            "alpha": 0.05,
+            "minimum_ks_effect": 0.15,
+            "psi": 0.25,
+            "js_divergence": 0.1,
+            "new_category_rate": 0.05,
+            "missing_rate_change": 0.2
+          },
+          "prediction_shift": {
+            "status": "insufficient_data",
+            "reference_count": 0,
+            "window_count": 100,
+            "js_divergence": null,
+            "ks_statistic": null,
+            "p_value": null
+          },
+          "confidence_shift": {
+            "status": "insufficient_data",
+            "reference_count": 0,
+            "window_count": 100,
+            "ks_statistic": null,
+            "p_value": null
+          },
+          "created_at": "2026-12-29T10:34:57.588581+00:00",
+          "ts": 1798540497.5885808,
+          "method_notes": "Numerical KS/PSI use quantized reference bins, with approximate p-values on ties and Bonferroni correction. Category JSD uses indexed labels and a combined unseen category. No raw input features are retained. Data or prediction drift is not proof of degradation; only labeled feedback measures quality."
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "model_version": 2,
+      "algorithm": "random_forest",
+      "mlflow_run_id": "51b499b120394028bc8a53b9100f6a7c",
+      "mlflow_status": "FINISHED",
+      "mlflow_run_verified": true,
+      "mlflow_recorded_duration_ms": 8803,
+      "training_fit_seconds": 0.603061574000094,
+      "job_worker_duration_seconds": 31.762195,
+      "job_submit_to_observed_complete_ms": 32655.400785999973,
+      "max_sampled_parent_and_children_rss_bytes": 792764416,
+      "rss_samples": 467,
+      "artifact_size_bytes": 149072,
+      "artifact_checksum": "e1725970ff975973264692f9a727cc3b02718c31af28ab8140b284c865044302",
+      "heldout": {
+        "samples": 300,
+        "accuracy": 0.91,
+        "f1": 0.7692307692307693,
+        "precision": 0.8035714285714286,
+        "recall": 0.7377049180327869,
+        "roc_auc": 0.9517113656629398,
+        "pr_auc": 0.8489825391039614
+      },
+      "validation_f1": 0.7719298245614035,
+      "test_split_hash": "912d8abd0f15136c4f351610c4a40856922481099252edc82715dd81b707a088",
+      "baseline_f1": 0.0,
+      "quality_gate": {
+        "passed": true,
+        "duration_ms": 231.3650209998741,
+        "checks": [
+          {
+            "name": "artifact_integrity",
+            "passed": true,
+            "actual": "e1725970ff975973264692f9a727cc3b02718c31af28ab8140b284c865044302",
+            "threshold": "e1725970ff975973264692f9a727cc3b02718c31af28ab8140b284c865044302"
+          },
+          {
+            "name": "schema_compatibility",
+            "passed": true,
+            "actual": [
+              "amount",
+              "frequency",
+              "region",
+              "merchant_risk",
+              "device_age_days"
+            ],
+            "threshold": [
+              "amount",
+              "frequency",
+              "region",
+              "merchant_risk",
+              "device_age_days"
+            ]
+          },
+          {
+            "name": "heldout_evidence",
+            "passed": true,
+            "actual": "heldout",
+            "threshold": "heldout"
+          },
+          {
+            "name": "min_f1",
+            "passed": true,
+            "actual": 0.7692307692307693,
+            "threshold": 0.5
+          },
+          {
+            "name": "max_artifact_bytes",
+            "passed": true,
+            "actual": 149072,
+            "threshold": 67108864
+          },
+          {
+            "name": "min_samples",
+            "passed": true,
+            "actual": 300,
+            "threshold": 20
+          }
+        ]
+      },
+      "approval_ms": 168.77652800008036,
+      "deployment_request_ms": 702.9925920001006,
+      "deployment_prepare_ms": 389.86162399987734,
+      "deployment_service_duration_ms": 504.2902300001515,
+      "deployment_status": "active",
+      "prediction_requests": {
+        "requests": 100,
+        "successes": 100,
+        "failures": 0,
+        "status_counts": {
+          "200": 100
+        },
+        "model_versions": {
+          "2": 100
+        },
+        "success_rate": 1.0,
+        "wall_ms": 29971.12590400002,
+        "throughput_requests_s": 3.336544657024505,
+        "successful_throughput_requests_s": 3.336544657024505,
+        "request_p50_ms": 1133.687634,
+        "request_p95_ms": 2945.38157225,
+        "request_p99_ms": 3457.598881120002,
+        "server_inference_p50_ms": 564.1658384998891,
+        "server_inference_p95_ms": 1757.7727252499128,
+        "server_inference_p99_ms": 2329.1459280699637,
+        "heldout_sample_accuracy": null,
+        "heldout_sample_f1": null,
+        "labeled_sample_count": 0
+      },
+      "drift": {
+        "scenario": "shifted amount and new region",
+        "status": "drift_detected",
+        "comparison_ms": 122.83642699981101,
+        "report": {
+          "id": "16f7efef74584a10860d9d0f84b2981c",
+          "model_id": "254225bb93f246e3a8994bc534029929",
+          "dataset_id": "b5dee519-817e-42ad-b48b-67d60721a0e6",
+          "window_minutes": 60,
+          "window_start": "2026-12-29T09:36:01.806469+00:00",
+          "window_end": "2026-12-29T10:36:01.806469+00:00",
+          "sample_count": 100,
+          "minimum_samples": 50,
+          "status": "drift_detected",
+          "features": [
+            {
+              "feature": "amount",
+              "kind": "numeric",
+              "status": "drift_detected",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 1.0,
+              "p_value": 0.0,
+              "adjusted_p_value": 0.0,
+              "psi": 9.998287310894714,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "frequency",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.04555555555555557,
+              "p_value": 0.9879838723370999,
+              "adjusted_p_value": 1.0,
+              "psi": 0.04509857896361359,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "region",
+              "kind": "categorical",
+              "status": "drift_detected",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": null,
+              "p_value": null,
+              "adjusted_p_value": null,
+              "psi": null,
+              "js_divergence": 1.0,
+              "new_category_rate": 1.0,
+              "other_bucket_rate": null,
+              "missing_categories": 4
+            },
+            {
+              "feature": "merchant_risk",
+              "kind": "numeric",
+              "status": "drift_detected",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.08999999999999997,
+              "p_value": 0.43420073516219193,
+              "adjusted_p_value": 1.0,
+              "psi": 0.29764917905965776,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "device_age_days",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.03666666666666668,
+              "p_value": 0.9993944776093513,
+              "adjusted_p_value": 1.0,
+              "psi": 0.05973471878668582,
+              "js_divergence": null,
+              "new_category_rate": null
+            }
+          ],
+          "thresholds": {
+            "minimum_samples": 50,
+            "alpha": 0.05,
+            "minimum_ks_effect": 0.15,
+            "psi": 0.25,
+            "js_divergence": 0.1,
+            "new_category_rate": 0.05,
+            "missing_rate_change": 0.2
+          },
+          "prediction_shift": {
+            "status": "insufficient_data",
+            "reference_count": 0,
+            "window_count": 100,
+            "js_divergence": null,
+            "ks_statistic": null,
+            "p_value": null
+          },
+          "confidence_shift": {
+            "status": "insufficient_data",
+            "reference_count": 0,
+            "window_count": 100,
+            "ks_statistic": null,
+            "p_value": null
+          },
+          "created_at": "2026-12-29T10:36:01.806469+00:00",
+          "ts": 1798540561.8064694,
+          "method_notes": "Numerical KS/PSI use quantized reference bins, with approximate p-values on ties and Bonferroni correction. Category JSD uses indexed labels and a combined unseen category. No raw input features are retained. Data or prediction drift is not proof of degradation; only labeled feedback measures quality."
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "model_version": 3,
+      "algorithm": "random_forest",
+      "mlflow_run_id": "093934fcaefa4d7eaa37d7855f055573",
+      "mlflow_status": "FINISHED",
+      "mlflow_run_verified": true,
+      "mlflow_recorded_duration_ms": 738,
+      "training_fit_seconds": 0.1181047210000088,
+      "job_worker_duration_seconds": 20.439202,
+      "job_submit_to_observed_complete_ms": 20539.62904500008,
+      "max_sampled_parent_and_children_rss_bytes": 538566656,
+      "rss_samples": 261,
+      "artifact_size_bytes": 149073,
+      "artifact_checksum": "4a54388955f539dc45cb9aef2749a2a0239ffc23ecdfb9fdafc8a83122345562",
+      "heldout": {
+        "samples": 300,
+        "accuracy": 0.91,
+        "f1": 0.7692307692307693,
+        "precision": 0.8035714285714286,
+        "recall": 0.7377049180327869,
+        "roc_auc": 0.9517113656629398,
+        "pr_auc": 0.8489825391039614
+      },
+      "validation_f1": 0.7719298245614035,
+      "test_split_hash": "912d8abd0f15136c4f351610c4a40856922481099252edc82715dd81b707a088",
+      "baseline_f1": 0.0,
+      "quality_gate": {
+        "passed": true,
+        "duration_ms": 21.599461000050724,
+        "checks": [
+          {
+            "name": "artifact_integrity",
+            "passed": true,
+            "actual": "4a54388955f539dc45cb9aef2749a2a0239ffc23ecdfb9fdafc8a83122345562",
+            "threshold": "4a54388955f539dc45cb9aef2749a2a0239ffc23ecdfb9fdafc8a83122345562"
+          },
+          {
+            "name": "schema_compatibility",
+            "passed": true,
+            "actual": [
+              "amount",
+              "frequency",
+              "region",
+              "merchant_risk",
+              "device_age_days"
+            ],
+            "threshold": [
+              "amount",
+              "frequency",
+              "region",
+              "merchant_risk",
+              "device_age_days"
+            ]
+          },
+          {
+            "name": "heldout_evidence",
+            "passed": true,
+            "actual": "heldout",
+            "threshold": "heldout"
+          },
+          {
+            "name": "min_f1",
+            "passed": true,
+            "actual": 0.7692307692307693,
+            "threshold": 0.5
+          },
+          {
+            "name": "max_artifact_bytes",
+            "passed": true,
+            "actual": 149073,
+            "threshold": 67108864
+          },
+          {
+            "name": "min_samples",
+            "passed": true,
+            "actual": 300,
+            "threshold": 20
+          }
+        ]
+      },
+      "approval_ms": 21.76398100004917,
+      "deployment_request_ms": 259.81556799979444,
+      "deployment_prepare_ms": 200.34345300018686,
+      "deployment_service_duration_ms": 214.71131999987847,
+      "deployment_status": "active",
+      "prediction_requests": {
+        "requests": 100,
+        "successes": 100,
+        "failures": 0,
+        "status_counts": {
+          "200": 100
+        },
+        "model_versions": {
+          "3": 100
+        },
+        "success_rate": 1.0,
+        "wall_ms": 13119.893233000084,
+        "throughput_requests_s": 7.622013245387769,
+        "successful_throughput_requests_s": 7.622013245387769,
+        "request_p50_ms": 332.436463,
+        "request_p95_ms": 1846.4137213999998,
+        "request_p99_ms": 2626.5853651400002,
+        "server_inference_p50_ms": 132.94861899998978,
+        "server_inference_p95_ms": 940.9571126499259,
+        "server_inference_p99_ms": 1541.2425696499765,
+        "heldout_sample_accuracy": 0.92,
+        "heldout_sample_f1": 0.7142857142857143,
+        "labeled_sample_count": 100
+      },
+      "drift": {
+        "scenario": "unshifted heldout",
+        "status": "drift_detected",
+        "comparison_ms": 101.00955699999759,
+        "report": {
+          "id": "c5b90b616b744cfd98b60cfcda58607e",
+          "model_id": "86322585a78e4931a7467ed706eeac1e",
+          "dataset_id": "b5dee519-817e-42ad-b48b-67d60721a0e6",
+          "window_minutes": 60,
+          "window_start": "2026-12-29T09:36:35.974581+00:00",
+          "window_end": "2026-12-29T10:36:35.974581+00:00",
+          "sample_count": 100,
+          "minimum_samples": 50,
+          "status": "drift_detected",
+          "features": [
+            {
+              "feature": "amount",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.06000000000000005,
+              "p_value": 0.8827664145085429,
+              "adjusted_p_value": 1.0,
+              "psi": 0.1075604653602285,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "frequency",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.04555555555555557,
+              "p_value": 0.9879838723370999,
+              "adjusted_p_value": 1.0,
+              "psi": 0.04509857896361359,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "region",
+              "kind": "categorical",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": null,
+              "p_value": null,
+              "adjusted_p_value": null,
+              "psi": null,
+              "js_divergence": 0.007452552618676036,
+              "new_category_rate": 0.0,
+              "other_bucket_rate": null,
+              "missing_categories": 0
+            },
+            {
+              "feature": "merchant_risk",
+              "kind": "numeric",
+              "status": "drift_detected",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.08999999999999997,
+              "p_value": 0.43420073516219193,
+              "adjusted_p_value": 1.0,
+              "psi": 0.29764917905965776,
+              "js_divergence": null,
+              "new_category_rate": null
+            },
+            {
+              "feature": "device_age_days",
+              "kind": "numeric",
+              "status": "stable",
+              "reference_count": 900,
+              "window_count": 100,
+              "missing_rate_change": 0.0,
+              "ks_statistic": 0.03666666666666668,
+              "p_value": 0.9993944776093513,
+              "adjusted_p_value": 1.0,
+              "psi": 0.05973471878668582,
+              "js_divergence": null,
+              "new_category_rate": null
+            }
+          ],
+          "thresholds": {
+            "minimum_samples": 50,
+            "alpha": 0.05,
+            "minimum_ks_effect": 0.15,
+            "psi": 0.25,
+            "js_divergence": 0.1,
+            "new_category_rate": 0.05,
+            "missing_rate_change": 0.2
+          },
+          "prediction_shift": {
+            "status": "insufficient_data",
+            "reference_count": 0,
+            "window_count": 100,
+            "js_divergence": null,
+            "ks_statistic": null,
+            "p_value": null
+          },
+          "confidence_shift": {
+            "status": "insufficient_data",
+            "reference_count": 0,
+            "window_count": 100,
+            "ks_statistic": null,
+            "p_value": null
+          },
+          "created_at": "2026-12-29T10:36:35.974581+00:00",
+          "ts": 1798540595.9745808,
+          "method_notes": "Numerical KS/PSI use quantized reference bins, with approximate p-values on ties and Bonferroni correction. Category JSD uses indexed labels and a combined unseen category. No raw input features are retained. Data or prediction drift is not proof of degradation; only labeled feedback measures quality."
+        }
+      }
+    }
+  ],
+  "dataset": {
+    "checksum": "8d72845ec23902e353b73e746b17b43355002140f1391d4f62eb5baa3cef0f47",
+    "version": 1,
+    "rows": 1500,
+    "target_distribution": {
+      "categories": [
+        {
+          "value": "0",
+          "count": 1193,
+          "proportion": 0.79533333
+        },
+        {
+          "value": "1",
+          "count": 307,
+          "proportion": 0.20466667
+        }
+      ],
+      "other_count": 0,
+      "distinct": 2
+    }
+  },
+  "rollback": {
+    "requests": 40,
+    "successes": 40,
+    "failures": 0,
+    "status_counts": {
+      "200": 40
+    },
+    "model_versions": {
+      "3": 8,
+      "2": 32
+    },
+    "success_rate": 1.0,
+    "wall_ms": 10930.785517000004,
+    "throughput_requests_s": 3.6593893401156183,
+    "successful_throughput_requests_s": 3.6593893401156183,
+    "request_p50_ms": 832.8929145,
+    "request_p95_ms": 2542.97174315,
+    "request_p99_ms": 2598.8274471199998,
+    "server_inference_p50_ms": 525.9569665000754,
+    "server_inference_p95_ms": 1811.3949143000796,
+    "server_inference_p99_ms": 2318.267035529998,
+    "heldout_sample_accuracy": 0.9,
+    "heldout_sample_f1": 0.6666666666666666,
+    "labeled_sample_count": 40,
+    "rollback_request_ms": 4308.587637,
+    "rollback_prepare_ms": 2687.6373580000745,
+    "rollback_service_duration_ms": 3122.1033369999986,
+    "overlap_requests": 12,
+    "overlap_successes": 12,
+    "overlap_versions": {
+      "3": 8,
+      "2": 4
+    },
+    "from_version": 3,
+    "to_version": 2,
+    "post_rollback_prediction_correct_version": true,
+    "deployment_status": "active"
+  },
+  "monitoring_totals": {
+    "requests": 341,
+    "successes": 341,
+    "errors": 0,
+    "success_rate": 1.0
+  },
+  "duration_seconds": 179.80834109199986,
+  "source_sha256_after": {
+    "modelops/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "modelops/datasets.py": "f63096ca6a8439835a3f52397e962c4c5d9d1d60b76b8e73085759ad8727f840",
+    "modelops/launch.py": "d82d6e8838c105df6c394309234e050ca8743af16135db685706e611e542b414",
+    "modelops/main.py": "45d4cc36414ffa4832bebadf81e2ea7c14d2aba8c8d8cdf5bc8fc98d0f692db7",
+    "modelops/release.py": "84feb179fc1b243426763ac7ce8952f3470228f23c99ecc7b71ef6ab0c006d60",
+    "modelops/security.py": "1636b1f9c8d0cea6ed3ca1c96353a98a8a2c7cc8329117813806777d8e793b21",
+    "modelops/store.py": "717d3b3078609f9fc85ecbfc63f4dace0b4224d9db3851e003148b008a1c89c5",
+    "modelops/training.py": "6f6f5e334a5fee7836f044054fcfa38af82de95447b5108c9b4e3c24b44d1d20"
+  },
+  "source_unchanged": true,
+  "reproducibility": {
+    "same_test_indices": true,
+    "heldout_f1_range": 0.0,
+    "heldout_accuracy_range": 0.0
+  },
+  "summary": {
+    "total_concurrent_trial_requests": 300,
+    "total_successful_trial_requests": 300,
+    "median_trial_rps": 3.762961032631969,
+    "median_trial_request_p95_ms": 2293.3809533,
+    "median_fit_seconds": 0.238389553999923,
+    "median_heldout_f1": 0.7692307692307693
+  }
+}

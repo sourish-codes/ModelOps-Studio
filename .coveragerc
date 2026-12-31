@@ -1,0 +1,7 @@
+[run]
+source = modelops
+patch = subprocess
+parallel = True
+relative_files = True
+[report]
+show_missing = True

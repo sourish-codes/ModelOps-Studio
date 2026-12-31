@@ -1,0 +1,16 @@
+trial,scenario,feature,kind,status,reference_count,window_count,missing_rate_change,ks_statistic,adjusted_p_value,psi,js_divergence,new_category_rate
+1,unshifted heldout,amount,numeric,stable,900,100,0.0,0.06000000000000005,1.0,0.1075604653602285,,
+1,unshifted heldout,frequency,numeric,stable,900,100,0.0,0.04555555555555557,1.0,0.04509857896361359,,
+1,unshifted heldout,region,categorical,stable,900,100,0.0,,,,0.007452552618676036,0.0
+1,unshifted heldout,merchant_risk,numeric,drift_detected,900,100,0.0,0.08999999999999997,1.0,0.29764917905965776,,
+1,unshifted heldout,device_age_days,numeric,stable,900,100,0.0,0.03666666666666668,1.0,0.05973471878668582,,
+2,shifted amount and new region,amount,numeric,drift_detected,900,100,0.0,1.0,0.0,9.998287310894714,,
+2,shifted amount and new region,frequency,numeric,stable,900,100,0.0,0.04555555555555557,1.0,0.04509857896361359,,
+2,shifted amount and new region,region,categorical,drift_detected,900,100,0.0,,,,1.0,1.0
+2,shifted amount and new region,merchant_risk,numeric,drift_detected,900,100,0.0,0.08999999999999997,1.0,0.29764917905965776,,
+2,shifted amount and new region,device_age_days,numeric,stable,900,100,0.0,0.03666666666666668,1.0,0.05973471878668582,,
+3,unshifted heldout,amount,numeric,stable,900,100,0.0,0.06000000000000005,1.0,0.1075604653602285,,
+3,unshifted heldout,frequency,numeric,stable,900,100,0.0,0.04555555555555557,1.0,0.04509857896361359,,
+3,unshifted heldout,region,categorical,stable,900,100,0.0,,,,0.007452552618676036,0.0
+3,unshifted heldout,merchant_risk,numeric,drift_detected,900,100,0.0,0.08999999999999997,1.0,0.29764917905965776,,
+3,unshifted heldout,device_age_days,numeric,stable,900,100,0.0,0.03666666666666668,1.0,0.05973471878668582,,

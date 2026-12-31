@@ -1,0 +1,86 @@
+name: ModelOps Studio local-compatible CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: modelops-ci-${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install pytest pytest-cov ruff pip-audit
+      - name: Static syntax and undefined-name checks
+        run: python -m ruff check --select E9,F63,F7,F82 modelops tests
+      - name: Formatting (advisory during integration)
+        continue-on-error: true
+        run: python -m ruff format --check modelops tests
+      - name: Unit and lifecycle integration tests
+        run: python -m pytest -q --cov=modelops --cov-report=term-missing --cov-report=xml
+      - name: Dependency consistency
+        run: python -m pip check
+      - name: Known Python dependency vulnerabilities
+        # Exact known transitive Pillow advisory, no fix as of 2026-12-29.
+        # Revisit upon upstream release; see SECURITY.md for scope and unfiltered result.
+        run: python -m pip_audit -r requirements.txt --strict --ignore-vuln CVE-2026-137940
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run typecheck --if-present
+      - run: npm run build
+      - run: npm audit --audit-level=high
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build, launch and smoke-test the container on loopback
+        run: |
+          docker build -t modelops-studio:ci .
+          docker run --rm -d --name modelops-ci -p 127.0.0.1:18009:8009 modelops-studio:ci
+          cleanup() { docker stop modelops-ci >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent --show-error http://127.0.0.1:18009/health >/dev/null; then
+              curl --fail --silent --show-error http://127.0.0.1:18009/ >/tmp/modelops-home.html
+              grep -q '<div id="root"' /tmp/modelops-home.html || { echo 'Compiled frontend not served'; exit 1; }
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "ModelOps container did not become healthy within 90 seconds."
+          exit 1

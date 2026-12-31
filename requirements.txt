@@ -1,0 +1,24 @@
+# Verified Linux/Python 3.12 set; Windows/Python 3.14 alternate wheels resolved and to be runtime-tested.
+fastapi==0.141.1; python_version < "3.14"
+fastapi==0.170.1; python_version >= "3.14"
+uvicorn==0.52.1; python_version < "3.14"
+uvicorn==0.58.0; python_version >= "3.14"
+pydantic==2.13.4; python_version < "3.14"
+pydantic==2.14.4; python_version >= "3.14"
+scikit-learn==1.8.0; python_version < "3.14"
+scikit-learn==1.10.0; python_version >= "3.14"
+numpy==2.3.5; python_version < "3.14"
+numpy==2.6.0; python_version >= "3.14"
+pandas==2.2.3; python_version < "3.14"
+pandas==3.1.2; python_version >= "3.14"
+scipy==1.17.0; python_version < "3.14"
+scipy==1.18.1; python_version >= "3.14"
+pyarrow==25.0.1; python_version < "3.14"
+pyarrow==26.0.1; python_version >= "3.14"
+joblib==1.5.3; python_version < "3.14"
+joblib==1.6.0; python_version >= "3.14"
+mlflow==3.19.0
+python-multipart==0.0.32
+psutil==7.2.2
+httpx==0.28.1; python_version < "3.14"
+httpx==0.29.0; python_version >= "3.14"
